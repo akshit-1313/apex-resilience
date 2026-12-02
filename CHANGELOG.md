@@ -43,5 +43,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The request ledger: the `IntegrationRequest__c` object (status, attempts, next attempt, last
   failure, idempotency key), with a page layout, list views, a tab and the
   `IntegrationRequestAdmin` permission set.
+- `IntegrationBackoff`: exponential backoff with full jitter in whole minutes (ceiling 2^(n-1),
+  capped at 60).
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main
