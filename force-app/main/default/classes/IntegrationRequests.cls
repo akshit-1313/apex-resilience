@@ -185,7 +185,9 @@ public inherited sharing class IntegrationRequests {
     request.Dispatches__c = 0;
     request.DispatchToken__c = null;
     if (request.MaxAttempts__c == null) {
-      request.MaxAttempts__c = IntegrationDispatcher.DEFAULT_MAX_ATTEMPTS;
+      request.MaxAttempts__c = IntegrationPolicies.maxAttempts(
+        request.Integration__c
+      );
     }
     if (request.NextAttemptAt__c == null) {
       request.NextAttemptAt__c = System.now();

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MaxConcurrent__c</fullName>
+    <description>Bulkhead: the most requests of this integration enqueued at once. Blank means no cap.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText>Blank means no cap. Anything over the cap waits for the sweeper.</inlineHelpText>
+    <label>Max Concurrent</label>
+    <precision>4</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

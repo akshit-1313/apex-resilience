@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>NumbersAreNotNegative</fullName>
+    <active>true</active>
+    <description>Caps and thresholds can't be negative; Max Attempts and Max Concurrent can't be 0, which would stop every request.</description>
+    <errorConditionFormula>OR(
+        AND(NOT(ISBLANK(MaxAttempts__c)), MaxAttempts__c &lt; 1),
+        AND(NOT(ISBLANK(MaxConcurrent__c)), MaxConcurrent__c &lt; 1),
+        AND(NOT(ISBLANK(CircuitFailureThreshold__c)), CircuitFailureThreshold__c &lt; 0),
+        AND(NOT(ISBLANK(CircuitCooldownMinutes__c)), CircuitCooldownMinutes__c &lt; 1)
+    )</errorConditionFormula>
+    <errorMessage>Max Attempts, Max Concurrent and Circuit Cooldown Minutes must be at least 1; Circuit Failure Threshold at least 0.</errorMessage>
+</ValidationRule>

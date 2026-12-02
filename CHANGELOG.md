@@ -61,5 +61,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Architecture decision records 001 to 009 in `docs/adr/`, status Proposed.
 - `docs/releasing.md`: the packaging runbook (create, version, install, promote) and subscriber
   setup steps; README install section.
+- `IntegrationPolicy__mdt` and `IntegrationPolicies`: per-integration attempt cap, bulkhead and
+  circuit-breaker settings; `submit()` uses the policy's attempt cap.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

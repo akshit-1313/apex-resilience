@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>apex-resilience per-integration settings: attempt cap, concurrency cap (bulkhead) and circuit breaker. An integration without a policy uses the defaults.</description>
+    <label>Integration Policy</label>
+    <pluralLabel>Integration Policies</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>
