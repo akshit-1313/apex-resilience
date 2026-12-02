@@ -63,5 +63,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   setup steps; README install section.
 - `IntegrationPolicy__mdt` and `IntegrationPolicies`: per-integration attempt cap, bulkhead and
   circuit-breaker settings; `submit()` uses the policy's attempt cap.
+- Circuit breaker: `IntegrationCircuitBreaker` and `IntegrationCircuit__c`. Consecutive RETRYABLE
+  endpoint failures open an integration's circuit; its requests wait out the cooldown without using
+  attempts.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

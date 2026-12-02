@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>State__c</fullName>
+    <description>Closed: attempts run. Open: attempts wait until Open Until; after that the next attempts are trials, and the first outcome closes or reopens the circuit.</description>
+    <externalId>false</externalId>
+    <label>State</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Closed</fullName><default>true</default><label>Closed</label></value>
+            <value><fullName>Open</fullName><default>false</default><label>Open</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

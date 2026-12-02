@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>OpenUntil__c</fullName>
+    <description>Attempts wait until this time while the circuit is Open.</description>
+    <externalId>false</externalId>
+    <label>Open Until</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

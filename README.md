@@ -209,6 +209,19 @@ default.
 | `Circuit Failure Threshold` | 5        | Consecutive RETRYABLE failures that open the circuit; 0 turns it off |
 | `Circuit Cooldown Minutes`  | 5        | How long an open circuit waits before letting an attempt through     |
 
+### Circuit breaker
+
+After a run of RETRYABLE failures from one integration's endpoint (5 by default), its circuit opens:
+that integration's requests wait out a cooldown (5 minutes by default) instead of hammering an
+endpoint that is down, without using any of their attempts. When the cooldown ends, the next
+attempts are trials: a success closes the circuit, a failure reopens it. Waiting requests are
+spread over the cooldown so they don't all arrive at the recovering endpoint at once.
+
+Only RETRYABLE failures of HTTP responses and callouts count: TERMINAL and POISON are about one
+message, not the endpoint. State lives on `IntegrationCircuit__c` (one record per integration, with
+its own tab), because static variables reset every transaction. Tune or turn it off per integration
+with `IntegrationPolicy__mdt`.
+
 ### Operations
 
 Run this once after installing, from Anonymous Apex, to schedule the sweeper every 15 minutes:
