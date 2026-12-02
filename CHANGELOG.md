@@ -57,5 +57,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   owns and recovers orphans whose job and Finalizer both died.
 - `IntegrationRequestReplay` (an invocable action for Flow) to send NeedsAttention and DeadLettered
   requests again, and `IntegrationRequestPurge` to delete old Succeeded requests on a schedule.
+- An example handler and override rule in `examples/` (not packaged), deployed and tested by CI.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

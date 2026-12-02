@@ -164,7 +164,8 @@ jobs:
             | jq -r 'if .status == 0 then "Created scratch org \(.result.username)" else .message end'
 
       - name: Deploy to the scratch org
-        run: sf project deploy start --source-dir force-app --target-org ci-scratch --wait 10
+        # examples/ is not part of the package, but its handler and tests run like the library's.
+        run: sf project deploy start --source-dir force-app --source-dir examples --target-org ci-scratch --wait 10
 
       # The CLI exits with code 100 when a test fails. The failing tests are printed first so the
       # log shows them; the step then exits with the CLI's own code.

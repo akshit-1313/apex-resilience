@@ -7,6 +7,10 @@
       "versionName": "v0.1",
       "versionNumber": "0.1.0.NEXT",
       "versionDescription": "Failure classification, safe retry and dead-lettering for Salesforce integrations"
+    },
+    {
+      "path": "examples",
+      "default": false
     }
   ],
   "name": "apex-resilience",
