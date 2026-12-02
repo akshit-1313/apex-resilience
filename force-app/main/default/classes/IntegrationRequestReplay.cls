@@ -38,7 +38,7 @@ public inherited sharing class IntegrationRequestReplay {
     List<IntegrationRequest__c> replayed = new List<IntegrationRequest__c>();
     Datetime now = System.now();
     for (IntegrationRequest__c request : [
-      SELECT Id, Status__c, MaxAttempts__c
+      SELECT Id, Integration__c, Status__c, MaxAttempts__c
       FROM IntegrationRequest__c
       WHERE Id IN :requestIds AND Status__c IN :REPLAYABLE
       WITH SYSTEM_MODE
@@ -46,6 +46,7 @@ public inherited sharing class IntegrationRequestReplay {
       replayed.add(
         new IntegrationRequest__c(
           Id = request.Id,
+          Integration__c = request.Integration__c,
           MaxAttempts__c = request.MaxAttempts__c,
           Status__c = IntegrationDispatcher.QUEUED,
           NextAttemptAt__c = now,

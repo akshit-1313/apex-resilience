@@ -66,5 +66,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Circuit breaker: `IntegrationCircuitBreaker` and `IntegrationCircuit__c`. Consecutive RETRYABLE
   endpoint failures open an integration's circuit; its requests wait out the cooldown without using
   attempts.
+- Bulkheads: `dispatch()` respects `IntegrationPolicy__mdt.MaxConcurrent__c`, so one integration
+  can't take the org's whole async allowance.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

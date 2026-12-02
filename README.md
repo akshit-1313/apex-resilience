@@ -222,6 +222,13 @@ message, not the endpoint. State lives on `IntegrationCircuit__c` (one record pe
 its own tab), because static variables reset every transaction. Tune or turn it off per integration
 with `IntegrationPolicy__mdt`.
 
+### Bulkheads
+
+Set `Max Concurrent` on an integration's `IntegrationPolicy__mdt` to cap how many of its requests
+are enqueued at once. One slow or failing integration then can't use the org's whole async
+allowance and delay every other integration. Requests over the cap stay `Queued` and are dispatched
+by the sweeper when there is room. Orphans (jobs that died) don't hold a slot.
+
 ### Operations
 
 Run this once after installing, from Anonymous Apex, to schedule the sweeper every 15 minutes:

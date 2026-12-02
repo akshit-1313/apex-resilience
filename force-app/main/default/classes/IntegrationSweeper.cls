@@ -20,8 +20,8 @@
 public inherited sharing class IntegrationSweeper implements Database.Batchable<SObject>, Schedulable {
   /** @description Prefix of the scheduled jobs' names, used by schedule() and unschedule(). */
   public static final String JOB_NAME = 'apex-resilience sweeper';
-  @TestVisible
-  private static final Integer ORPHAN_MINUTES = 15;
+  /** @description A Queued request due this many minutes ago with a token is an orphan. */
+  public static final Integer ORPHAN_MINUTES = 15;
   private static final List<Integer> SCHEDULE_MINUTES = new List<Integer>{
     0,
     15,
@@ -41,6 +41,7 @@ public inherited sharing class IntegrationSweeper implements Database.Batchable<
       [
         SELECT
           Id,
+          Integration__c,
           Status__c,
           NextAttemptAt__c,
           MaxAttempts__c,
