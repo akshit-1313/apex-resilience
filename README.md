@@ -8,8 +8,8 @@ An open-source Apex library for Salesforce integrations that fail gracefully. It
 **classification comes before retry.**
 
 > [!WARNING]
-> **Status: pre-alpha.** The API will change, there is no installable package yet, and it is not
-> ready for production use.
+> **Status: v0.1 in preparation.** The library is complete through Stage 4 and tested, but there
+> is no released package yet, and the API may still change before 1.0.
 
 ## Why
 
@@ -256,16 +256,35 @@ SOQL query rather than `getAll()`, because `getAll()` cuts long text fields to 2
 An override can also classify a 2xx response, such as a 200 whose body reports an error. Without
 a matching rule, a 2xx still throws `IllegalArgumentException`.
 
+## Installing
+
+There is no released package yet; [docs/releasing.md](docs/releasing.md) describes how versions are
+built. Until then, deploy the source to a sandbox or scratch org:
+
+```sh
+sf project deploy start --source-dir force-app --target-org <your-org>
+sf org assign permset --name IntegrationRequestAdmin --target-org <your-org>
+```
+
+Then schedule the background jobs once, from Anonymous Apex:
+
+```apex
+IntegrationSweeper.schedule();       // every 15 minutes
+IntegrationRequestPurge.schedule();  // daily at 02:00, keeps succeeded requests 30 days
+```
+
+The design decisions behind the library are recorded in [docs/adr](docs/adr/README.md).
+
 ## Roadmap
 
-| Stage | Scope                                                                                                                                                  |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0     | Project skeleton and CI; status-code classification. Done.                                                                                             |
-| 1     | A classifier interface; classification of callout exceptions and DML results; per-integration overrides in Custom Metadata. Done.                      |
-| 2     | A request ledger (custom object); dispatch through Queueable and Transaction Finalizer; backoff with full jitter; idempotency keys; dead-letter status |
-| 3     | A scheduled sweeper that recovers orphaned requests; an invocable replay action; a purge job                                                           |
-| 4     | The v0.1 unlocked package                                                                                                                              |
-| Later | Circuit breaker, a row-lock retry helper for batch DML, bulkheads, a Nebula Logger adapter                                                             |
+| Stage | Scope                                                                                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | Project skeleton and CI; status-code classification. Done.                                                                                                    |
+| 1     | A classifier interface; classification of callout exceptions and DML results; per-integration overrides in Custom Metadata. Done.                             |
+| 2     | A request ledger (custom object); dispatch through Queueable and Transaction Finalizer; backoff with full jitter; idempotency keys; dead-letter status. Done. |
+| 3     | A scheduled sweeper that recovers orphaned requests; an invocable replay action; a purge job. Done.                                                           |
+| 4     | The v0.1 unlocked package: example handler, ADRs and release runbook done; the package version is created by the maintainer ([releasing](docs/releasing.md))  |
+| Later | Circuit breaker, a row-lock retry helper for batch DML, bulkheads, a Nebula Logger adapter                                                                    |
 
 ## Prior art
 
