@@ -50,5 +50,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   DeadLettered. A request that fails identically until its attempts run out is recorded as POISON;
   a repeated `LimitException` is dead-lettered after one retry.
   `IntegrationFailure.fromDmlException` keeps a thrown DML error's status codes.
+- `IntegrationRequests.submit()` with idempotency keys, and dispatch through `IntegrationDispatchJob`
+  (a Queueable per request) and `IntegrationDispatchFinalizer`, which records a job that died and
+  enqueues retries due within 10 minutes. A dispatch token guarantees one job per attempt.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

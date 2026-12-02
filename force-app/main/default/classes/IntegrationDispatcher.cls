@@ -30,8 +30,8 @@ public inherited sharing class IntegrationDispatcher {
   /** @description Status of a POISON request, or a RETRYABLE one with no attempts left. */
   public static final String DEAD_LETTERED = 'DeadLettered';
 
-  @TestVisible
-  private static final Integer DEFAULT_MAX_ATTEMPTS = 5;
+  /** @description The attempt cap for a request that doesn't set MaxAttempts__c. */
+  public static final Integer DEFAULT_MAX_ATTEMPTS = 5;
   private static final Integer LAST_ERROR_LENGTH = 32768;
   private static final String LIMIT_EXCEPTION = 'System.LimitException';
 
@@ -215,8 +215,14 @@ public inherited sharing class IntegrationDispatcher {
     return repeatedLimit || identicalEveryTime ? FailureClass.POISON : verdict;
   }
 
-  @TestVisible
-  private static IntegrationRequestHandler newHandler(String className) {
+  /**
+   * @description Creates the handler a request names.
+   * @param className the Apex class in Handler__c
+   * @return a new instance of that class
+   * @throws HandlerException if no such class exists, or it doesn't implement
+   * IntegrationRequestHandler
+   */
+  public static IntegrationRequestHandler newHandler(String className) {
     Type handlerType = String.isBlank(className)
       ? null
       : Type.forName(className);
