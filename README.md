@@ -192,6 +192,20 @@ IntegrationRequests.submit(new IntegrationRequest__c(
 - Ledger reads and writes are in system mode: callers need no field access to the ledger, and the
   `IntegrationRequestAdmin` permission set is for the people who work the queue.
 
+### Operations
+
+Run this once after installing, from Anonymous Apex, to schedule the sweeper every 15 minutes:
+
+```apex
+IntegrationSweeper.schedule(); // IntegrationSweeper.unschedule() removes it
+```
+
+The sweeper is the source of truth for dispatch. It enqueues every `Queued` request that is due
+and that no job owns (retries due more than 10 minutes out, requests beyond the enqueue limit,
+retries the Finalizer couldn't chain), and every orphan: a request due over 15 minutes ago whose
+job and Finalizer both died. A request enqueued twice its attempt cap without finishing is
+dead-lettered, so nothing loops forever.
+
 ### Per-integration overrides
 
 A status code or a message can't always tell the right verdict: SAP PI, for example, can report
