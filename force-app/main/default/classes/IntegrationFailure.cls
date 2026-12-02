@@ -30,6 +30,7 @@ public inherited sharing class IntegrationFailure {
   // Signatures read only the start of the text: enough to tell failures apart, and it keeps the
   // regex below off multi-megabyte bodies.
   private static final Integer SIGNATURE_TEXT_LENGTH = 2000;
+  private static final String DML_STATEMENT_MARKER = 'first error:';
 
   /**
    * @description The integration's name, for example SAP_PI_Orders. Overrides for this name apply
@@ -186,6 +187,51 @@ public inherited sharing class IntegrationFailure {
       integration,
       error.getTypeName(),
       error.getMessage()
+    );
+  }
+
+  /**
+   * @description Captures a DmlException as the DML errors it reports, so a row lock thrown by
+   * insert or update is classified like one returned by Database.insert(records, false). Every
+   * failed row's errors are combined, so the most severe decides.
+   * @param integration the integration's name; blank means no integration-specific overrides
+   * @param error the exception
+   * @return the failure, of kind DML_ERRORS; of kind APEX_EXCEPTION for a DmlException constructed
+   * in code, which has no failed rows to report
+   * @throws IllegalArgumentException if error is null
+   */
+  public static IntegrationFailure fromDmlException(
+    String integration,
+    DmlException error
+  ) {
+    if (error == null) {
+      throw new IllegalArgumentException('Cannot capture a null DmlException.');
+    }
+    // A DmlException constructed in code carries no row data, and getNumDml() on it throws
+    // System.UnexpectedException, which can't be caught even by catch (Exception). One thrown by a
+    // DML statement always says "first error:" in its message, which tells the two apart.
+    String message = error.getMessage();
+    if (message == null || !message.contains(DML_STATEMENT_MARKER)) {
+      return fromException(integration, error);
+    }
+    Integer failedRows = error.getNumDml();
+    // Database.Error has no public constructor; deserializing is the only way to build one.
+    List<Map<String, Object>> errors = new List<Map<String, Object>>();
+    for (Integer row = 0; row < failedRows; row++) {
+      errors.add(
+        new Map<String, Object>{
+          'statusCode' => error.getDmlStatusCode(row),
+          'message' => error.getDmlMessage(row),
+          'fields' => error.getDmlFieldNames(row)
+        }
+      );
+    }
+    return fromDmlErrors(
+      integration,
+      (List<Database.Error>) JSON.deserialize(
+        JSON.serialize(errors),
+        List<Database.Error>.class
+      )
     );
   }
 
