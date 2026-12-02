@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>DispatchToken__c</fullName>
+    <description>Random token written on every enqueue. A job whose token no longer matches does nothing, so two jobs never run the same attempt.</description>
+    <label>Dispatch Token</label>
+    <length>32</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+    <externalId>false</externalId>
+</CustomField>

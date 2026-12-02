@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>NextAttemptAt__c</fullName>
+    <description>When the request is next due. The sweeper picks up Queued requests that are due.</description>
+    <label>Next Attempt At</label>
+    <required>false</required>
+    <type>DateTime</type>
+    <externalId>false</externalId>
+</CustomField>
