@@ -37,5 +37,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Per-integration overrides: the `FailureClassificationRule__mdt` Custom Metadata type (with
   validation rules and a page layout) and `ConfiguredFailureClassifier`, which tries matching
   rules before the built-in classifier for the failure's kind.
+- A fourth failure kind, `APEX_EXCEPTION` (`IntegrationFailure.fromException`), classified by
+  `ApexExceptionClassifier`: a `LimitException` is RETRYABLE, anything else TERMINAL. Every
+  failure now has `text()` and a `signature()` that ignores numbers.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

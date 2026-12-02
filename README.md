@@ -133,6 +133,21 @@ for (Database.SaveResult result : results) {
 When a record has several errors, the most severe wins: `POISON`, then `TERMINAL`, then
 `RETRYABLE`. A record that is locked and also fails validation won't succeed on retry.
 
+### Other Apex exceptions
+
+Anything else the integration's work throws, such as a bug in the calling code or a
+`LimitException` seen afterwards by a Transaction Finalizer, is captured with
+`IntegrationFailure.fromException` and classified by `ApexExceptionClassifier`:
+
+| Exception               | Verdict     | Why                                                                                     |
+| ----------------------- | ----------- | --------------------------------------------------------------------------------------- |
+| `System.LimitException` | `RETRYABLE` | CPU or heap ran out, possibly because of other work in the same transaction; retry once |
+| Anything else           | `TERMINAL`  | A code problem that fails the same way every time until a person fixes it               |
+
+Every failure also has `text()` (what overrides search) and `signature()`: a SHA-256 fingerprint of
+its kind, status code and text with every run of digits replaced by `#`, so two failures that
+differ only in timestamps or record Ids have the same signature.
+
 ### Per-integration overrides
 
 A status code or a message can't always tell the right verdict: SAP PI, for example, can report
@@ -151,7 +166,7 @@ FailureClass verdict = classifier.classify(
 | Field           | Meaning                                                                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Integration`   | The integration's name, as passed to `IntegrationFailure`, matched without regard to case. Blank makes a global rule                                   |
-| `Failure Kind`  | `HTTP_RESPONSE`, `CALLOUT_EXCEPTION` or `DML_ERRORS`                                                                                                   |
+| `Failure Kind`  | `HTTP_RESPONSE`, `CALLOUT_EXCEPTION`, `DML_ERRORS` or `APEX_EXCEPTION`                                                                                 |
 | `Status Code`   | HTTP status to match; blank matches any. `HTTP_RESPONSE` rules only                                                                                    |
 | `Error Message` | Text the failure must contain, ignoring case: the response body, the exception message, or each DML error as `STATUS_CODE: message`. Blank matches any |
 | `Verdict`       | `RETRYABLE`, `TERMINAL` or `POISON`                                                                                                                    |

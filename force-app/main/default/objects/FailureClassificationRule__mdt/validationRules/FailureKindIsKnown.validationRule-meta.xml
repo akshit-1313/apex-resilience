@@ -3,7 +3,7 @@
     <fullName>FailureKindIsKnown</fullName>
     <active>true</active>
     <description>Failure Kind is Text, not a picklist, so a typo would otherwise make the rule silently useless.</description>
-    <errorConditionFormula>NOT(OR(FailureKind__c = &quot;HTTP_RESPONSE&quot;, FailureKind__c = &quot;CALLOUT_EXCEPTION&quot;, FailureKind__c = &quot;DML_ERRORS&quot;))</errorConditionFormula>
+    <errorConditionFormula>NOT(OR(FailureKind__c = &quot;HTTP_RESPONSE&quot;, FailureKind__c = &quot;CALLOUT_EXCEPTION&quot;, FailureKind__c = &quot;DML_ERRORS&quot;, FailureKind__c = &quot;APEX_EXCEPTION&quot;))</errorConditionFormula>
     <errorDisplayField>FailureKind__c</errorDisplayField>
-    <errorMessage>Failure Kind must be HTTP_RESPONSE, CALLOUT_EXCEPTION or DML_ERRORS.</errorMessage>
+    <errorMessage>Failure Kind must be HTTP_RESPONSE, CALLOUT_EXCEPTION, DML_ERRORS or APEX_EXCEPTION.</errorMessage>
 </ValidationRule>

@@ -1,6 +1,7 @@
 /**
  * @description One failed integration attempt, captured so it can be classified: an HTTP response
- * with an error status, a callout that got no response, or DML that returned errors.
+ * with an error status, a callout that got no response, DML that returned errors, or any other
+ * exception the work threw.
  *
  * Immutable. The factory methods copy the values out of the response, exception or error list,
  * so nothing done to those objects afterwards changes what was classified. Only the fields for
@@ -21,8 +22,14 @@ public inherited sharing class IntegrationFailure {
     /** A callout that got no response at all, which Apex raises as a CalloutException. */
     CALLOUT_EXCEPTION,
     /** A DML operation that returned one or more errors for a record. */
-    DML_ERRORS
+    DML_ERRORS,
+    /** Any other exception, such as a bug in the calling code or a LimitException. */
+    APEX_EXCEPTION
   }
+
+  // Signatures read only the start of the text: enough to tell failures apart, and it keeps the
+  // regex below off multi-megabyte bodies.
+  private static final Integer SIGNATURE_TEXT_LENGTH = 2000;
 
   /**
    * @description The integration's name, for example SAP_PI_Orders. Overrides for this name apply
@@ -46,9 +53,15 @@ public inherited sharing class IntegrationFailure {
   public final String responseBody;
 
   /**
-   * @description The exception's message. Set for CALLOUT_EXCEPTION only.
+   * @description The exception's message. Set for CALLOUT_EXCEPTION and APEX_EXCEPTION.
    */
   public final String exceptionMessage;
+
+  /**
+   * @description The exception's type name, for example System.LimitException. Set for
+   * CALLOUT_EXCEPTION and APEX_EXCEPTION.
+   */
+  public final String exceptionType;
 
   // A private copy: Apex has no read-only list, so a public final list could still be changed.
   private final List<Database.Error> dmlErrors;
@@ -64,6 +77,18 @@ public inherited sharing class IntegrationFailure {
     this.integration = integration;
     this.kind = FailureKind.CALLOUT_EXCEPTION;
     this.exceptionMessage = error.getMessage();
+    this.exceptionType = error.getTypeName();
+  }
+
+  private IntegrationFailure(
+    String integration,
+    String exceptionType,
+    String exceptionMessage
+  ) {
+    this.integration = integration;
+    this.kind = FailureKind.APEX_EXCEPTION;
+    this.exceptionType = exceptionType;
+    this.exceptionMessage = exceptionMessage;
   }
 
   private IntegrationFailure(String integration, List<Database.Error> errors) {
@@ -140,5 +165,82 @@ public inherited sharing class IntegrationFailure {
    */
   public List<Database.Error> getDmlErrors() {
     return dmlErrors == null ? null : new List<Database.Error>(dmlErrors);
+  }
+
+  /**
+   * @description Captures any other exception the integration's work threw: a bug in the calling
+   * code, a missing class, or a LimitException observed afterwards by a Transaction Finalizer.
+   * @param integration the integration's name; blank means no integration-specific overrides
+   * @param error the exception; its type name and message are copied
+   * @return the failure, of kind APEX_EXCEPTION
+   * @throws IllegalArgumentException if error is null
+   */
+  public static IntegrationFailure fromException(
+    String integration,
+    Exception error
+  ) {
+    if (error == null) {
+      throw new IllegalArgumentException('Cannot capture a null Exception.');
+    }
+    return fromExceptionDetails(
+      integration,
+      error.getTypeName(),
+      error.getMessage()
+    );
+  }
+
+  // Tests can't construct a LimitException, so they capture one by its type name here.
+  @TestVisible
+  private static IntegrationFailure fromExceptionDetails(
+    String integration,
+    String exceptionType,
+    String exceptionMessage
+  ) {
+    return new IntegrationFailure(integration, exceptionType, exceptionMessage);
+  }
+
+  /**
+   * @description Returns the failure's text: what overrides search and what the request ledger
+   * records. The response body (HTTP_RESPONSE), the exception message (CALLOUT_EXCEPTION), each
+   * DML error as "STATUS_CODE: message" on its own line (DML_ERRORS), or "Type: message"
+   * (APEX_EXCEPTION).
+   * @return the text; never null
+   */
+  public String text() {
+    switch on kind {
+      when HTTP_RESPONSE {
+        return responseBody == null ? '' : responseBody;
+      }
+      when CALLOUT_EXCEPTION {
+        return exceptionMessage;
+      }
+      when DML_ERRORS {
+        List<String> lines = new List<String>();
+        for (Database.Error error : dmlErrors) {
+          lines.add(error.getStatusCode() + ': ' + error.getMessage());
+        }
+        return String.join(lines, '\n');
+      }
+      when else {
+        return exceptionType + ': ' + exceptionMessage;
+      }
+    }
+  }
+
+  /**
+   * @description Returns a fingerprint of the failure: equal for failures that differ only in
+   * numbers, such as timestamps, record Ids or counters. Used to spot a request that fails the same
+   * way on every attempt.
+   * @return a 64-character SHA-256 hex digest of the kind, the status code and the start of the
+   * text with every run of digits replaced by #
+   */
+  public String signature() {
+    String normalisedText = text()
+      .left(SIGNATURE_TEXT_LENGTH)
+      .replaceAll('[0-9]+', '#');
+    String identity = kind + '|' + statusCode + '|' + normalisedText;
+    return EncodingUtil.convertToHex(
+      Crypto.generateDigest('SHA-256', Blob.valueOf(identity))
+    );
   }
 }

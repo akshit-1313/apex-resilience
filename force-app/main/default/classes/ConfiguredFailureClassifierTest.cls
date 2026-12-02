@@ -269,6 +269,41 @@ private class ConfiguredFailureClassifierTest {
   }
 
   @IsTest
+  static void matchesApexExceptionFailures() {
+    FailureClassificationRule__mdt flakyLookup = rule(
+      'FlakyLookup',
+      'APEX_EXCEPTION',
+      'RETRYABLE'
+    );
+    flakyLookup.ErrorMessage__c = 'System.QueryException: Record Currently Unavailable';
+    FailureClassifier classifier = new ConfiguredFailureClassifier(
+      new List<FailureClassificationRule__mdt>{ flakyLookup }
+    );
+
+    Map<String, Expectation> cases = new Map<String, Expectation>{
+      'rule matches type and message' => new Expectation(
+        IntegrationFailure.fromException(
+          SAP,
+          new QueryException('Record Currently Unavailable: try again')
+        ),
+        FailureClass.RETRYABLE
+      ),
+      'other exception: built-in verdict' => new Expectation(
+        IntegrationFailure.fromException(SAP, new NullPointerException()),
+        FailureClass.TERMINAL
+      )
+    };
+
+    List<String> mismatches = mismatches(classifier, cases);
+
+    Assert.areEqual(
+      0,
+      mismatches.size(),
+      'Apex exception rule applied wrongly: ' + String.join(mismatches, '; ')
+    );
+  }
+
+  @IsTest
   static void canClassifyA2xxResponseButOtherwiseRejectsIt() {
     FailureClassificationRule__mdt errorIn200 = rule(
       'ErrorIn200',
