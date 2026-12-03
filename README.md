@@ -243,6 +243,13 @@ List<IntegrationDmlRetry.RowOutcome> outcomes =
 
 Every other failure (bad data, validation rules) is returned to the caller unqueued.
 
+### Nebula Logger
+
+If [Nebula Logger](https://github.com/jongpie/NebulaLogger) is installed, every failed attempt is
+logged there automatically: WARN when it will be retried, ERROR when it needs attention or was
+dead-lettered, linked to its `IntegrationRequest__c`. There is no dependency: the library finds
+Nebula's `CallableLogger` at runtime, and does nothing when it isn't installed.
+
 ### Operations
 
 Run this once after installing, from Anonymous Apex, to schedule the sweeper every 15 minutes:

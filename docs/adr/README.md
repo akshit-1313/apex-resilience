@@ -17,4 +17,6 @@ supersedes the old one; old records are never rewritten.
 | [008](008-dispatch-tokens-instead-of-locks.md)         | Dispatch tokens instead of row locks                           | Proposed |
 | [009](009-repeated-identical-failures.md)              | Repeated identical failures become POISON at the attempt cap   | Proposed |
 
+| [010](010-optional-nebula-logger-through-callable.md) | Integrate with Nebula Logger optionally, through Callable | Proposed |
+
 Template: [000-template.md](000-template.md).
