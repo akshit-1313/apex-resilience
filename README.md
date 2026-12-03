@@ -229,6 +229,20 @@ are enqueued at once. One slow or failing integration then can't use the org's w
 allowance and delay every other integration. Requests over the cap stay `Queued` and are dispatched
 by the sweeper when there is room. Orphans (jobs that died) don't hold a slot.
 
+### Row-lock retries for batch DML
+
+Batch jobs drop records on row-lock contention. `IntegrationDmlRetry.insertRecords` and
+`updateRecords` run partial DML as the calling user, and queue only the rows that failed with a
+RETRYABLE error (row locks) on the ledger, where a handler re-applies each one later with backoff:
+
+```apex
+List<IntegrationDmlRetry.RowOutcome> outcomes =
+  IntegrationDmlRetry.updateRecords('Order_Sync_Batch', orders);
+// outcome.success, outcome.verdict, outcome.retryRequestId (set when queued), outcome.errors
+```
+
+Every other failure (bad data, validation rules) is returned to the caller unqueued.
+
 ### Operations
 
 Run this once after installing, from Anonymous Apex, to schedule the sweeper every 15 minutes:
