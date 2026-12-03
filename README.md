@@ -189,6 +189,10 @@ IntegrationRequests.submit(new IntegrationRequest__c(
   `LimitException`, seen by the job's Transaction Finalizer, is retried once.
 - Each request runs in its own Queueable, with a Finalizer that records a job that died and
   enqueues retries due within 10 minutes. Anything else is picked up by the sweeper.
+- A complete, tested example lives in [examples/](examples/main/default/classes/ExampleOrderHandler.cls):
+  a handler that sends an Idempotency-Key header (the request number, unchanged across retries) and
+  an override rule that makes its ERP's "Material does not exist" 500 TERMINAL. It is deployed and
+  tested by CI but is not part of the package.
 - Ledger reads and writes are in system mode: callers need no field access to the ledger, and the
   `IntegrationRequestAdmin` permission set is for the people who work the queue.
 

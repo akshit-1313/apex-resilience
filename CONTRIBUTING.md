@@ -22,7 +22,7 @@ You need:
 npm ci   # Prettier, the Apex plugin and the pre-commit hook
 sf org create scratch --definition-file config/project-scratch-def.json --alias dev \
   --duration-days 7 --target-dev-hub <your-dev-hub>
-sf project deploy start --source-dir force-app --target-org dev
+sf project deploy start --source-dir force-app --source-dir examples --target-org dev
 sf apex run test --code-coverage --wait 10 --target-org dev
 npm run prettier:verify
 ```
