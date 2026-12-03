@@ -59,5 +59,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   requests again, and `IntegrationRequestPurge` to delete old Succeeded requests on a schedule.
 - An example handler and override rule in `examples/` (not packaged), deployed and tested by CI.
 - Architecture decision records 001 to 009 in `docs/adr/`, status Proposed.
+- `docs/releasing.md`: the packaging runbook (create, version, install, promote) and subscriber
+  setup steps; README install section.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main
