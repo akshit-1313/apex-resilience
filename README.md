@@ -206,6 +206,15 @@ retries the Finalizer couldn't chain), and every orphan: a request due over 15 m
 job and Finalizer both died. A request enqueued twice its attempt cap without finishing is
 dead-lettered, so nothing loops forever.
 
+**Replay.** After fixing the cause of a `NeedsAttention` request (or deciding a dead-lettered one
+deserves another chance), replay it: from Flow with the **Replay Integration Requests** action, or
+from Apex with `IntegrationRequestReplay.replay(ids)`. It starts over: Queued, due now, attempts
+reset. Only `NeedsAttention` and `DeadLettered` requests are replayed.
+
+**Purge.** `IntegrationRequestPurge.schedule()` deletes `Succeeded` requests older than 30 days,
+daily at 02:00 (`new IntegrationRequestPurge(days)` for another retention). Failed requests are
+never purged automatically: they're the evidence a person needs.
+
 ### Per-integration overrides
 
 A status code or a message can't always tell the right verdict: SAP PI, for example, can report
