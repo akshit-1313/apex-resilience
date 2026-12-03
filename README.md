@@ -148,6 +148,50 @@ Every failure also has `text()` (what overrides search) and `signature()`: a SHA
 its kind, status code and text with every run of digits replaced by `#`, so two failures that
 differ only in timestamps or record Ids have the same signature.
 
+### Sending work through the ledger
+
+Classification is the decision; the request ledger acts on it. Write the work as a handler, then
+submit requests: each one is recorded on `IntegrationRequest__c` and attempted by a Queueable,
+retried with backoff while its failures are RETRYABLE, and parked for a person when they aren't.
+
+```apex
+public class SapOrderHandler implements IntegrationRequestHandler {
+  public IntegrationFailure handle(IntegrationRequest__c request) {
+    HttpRequest call = new HttpRequest();
+    call.setEndpoint('callout:SAP_PI/orders');
+    call.setMethod('POST');
+    call.setBody(request.Payload__c);
+    HttpResponse response = new Http().send(call); // a CalloutException is captured for you
+    return response.getStatusCode() < 300
+      ? null
+      : IntegrationFailure.fromResponse(request.Integration__c, response);
+  }
+}
+
+IntegrationRequests.submit(new IntegrationRequest__c(
+  Integration__c = 'SAP_PI_Orders',
+  Handler__c = 'SapOrderHandler',
+  Payload__c = JSON.serialize(order),
+  IdempotencyKey__c = 'ORDER-' + order.Id   // optional: submitting the same key again is a no-op
+));
+```
+
+| Status           | Meaning                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `Queued`         | Waiting for its first attempt or a retry; `NextAttemptAt__c` says when                   |
+| `Succeeded`      | The handler returned null                                                                |
+| `NeedsAttention` | TERMINAL: a person fixes the cause (configuration, data, code), then replays the request |
+| `DeadLettered`   | POISON, or RETRYABLE with its attempts used up (default 5); never retried automatically  |
+
+- Retries: exponential backoff with full jitter, in whole minutes (Apex has no sleep): a random
+  delay up to 1, 2, 4, 8 … minutes, capped at 60.
+- A request that fails identically on every attempt until its cap is recorded as POISON. A
+  `LimitException`, seen by the job's Transaction Finalizer, is retried once.
+- Each request runs in its own Queueable, with a Finalizer that records a job that died and
+  enqueues retries due within 10 minutes. Anything else is picked up by the sweeper.
+- Ledger reads and writes are in system mode: callers need no field access to the ledger, and the
+  `IntegrationRequestAdmin` permission set is for the people who work the queue.
+
 ### Per-integration overrides
 
 A status code or a message can't always tell the right verdict: SAP PI, for example, can report
