@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Status__c</fullName>
+    <description>Queued (waiting for its first attempt or a retry), Succeeded, NeedsAttention (TERMINAL: a person fixes the cause, then replays) or DeadLettered (POISON, or RETRYABLE with no attempts left).</description>
+    <label>Status</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <externalId>false</externalId>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Queued</fullName><default>true</default><label>Queued</label></value>
+            <value><fullName>Succeeded</fullName><default>false</default><label>Succeeded</label></value>
+            <value><fullName>NeedsAttention</fullName><default>false</default><label>Needs Attention</label></value>
+            <value><fullName>DeadLettered</fullName><default>false</default><label>Dead-lettered</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

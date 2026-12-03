@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LastVerdict__c</fullName>
+    <description>The verdict for the last failed attempt: RETRYABLE, TERMINAL or POISON.</description>
+    <label>Last Verdict</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <externalId>false</externalId>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>RETRYABLE</fullName><default>false</default><label>RETRYABLE</label></value>
+            <value><fullName>TERMINAL</fullName><default>false</default><label>TERMINAL</label></value>
+            <value><fullName>POISON</fullName><default>false</default><label>POISON</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -40,5 +40,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A fourth failure kind, `APEX_EXCEPTION` (`IntegrationFailure.fromException`), classified by
   `ApexExceptionClassifier`: a `LimitException` is RETRYABLE, anything else TERMINAL. Every
   failure now has `text()` and a `signature()` that ignores numbers.
+- The request ledger: the `IntegrationRequest__c` object (status, attempts, next attempt, last
+  failure, idempotency key), with a page layout, list views, a tab and the
+  `IntegrationRequestAdmin` permission set.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

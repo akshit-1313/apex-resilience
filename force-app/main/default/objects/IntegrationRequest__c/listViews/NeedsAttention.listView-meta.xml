@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>NeedsAttention</fullName>
+    <columns>NAME</columns>
+    <columns>Integration__c</columns>
+    <columns>Status__c</columns>
+    <columns>LastVerdict__c</columns>
+    <columns>LastStatusCode__c</columns>
+    <columns>Attempts__c</columns>
+    <columns>NextAttemptAt__c</columns>
+    <columns>LastAttemptAt__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Status__c</field>
+        <operation>equals</operation>
+        <value>NeedsAttention</value>
+    </filters>
+    <label>Needs Attention</label>
+</ListView>
