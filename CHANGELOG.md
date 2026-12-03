@@ -72,5 +72,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the ledger for a later retry, and returns every other failure to the caller.
 - `NebulaLoggerAdapter`: failed attempts are logged to Nebula Logger when it's installed, through its
   `Callable` interface, with no package dependency. ADR 010.
+- `docs/ci-jwt.md`: a runbook for moving CI's Dev Hub login to the JWT bearer flow with an External
+  Client App.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main
