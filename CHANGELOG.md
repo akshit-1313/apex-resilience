@@ -58,5 +58,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `IntegrationRequestReplay` (an invocable action for Flow) to send NeedsAttention and DeadLettered
   requests again, and `IntegrationRequestPurge` to delete old Succeeded requests on a schedule.
 - An example handler and override rule in `examples/` (not packaged), deployed and tested by CI.
+- Architecture decision records 001 to 009 in `docs/adr/`, status Proposed.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main
