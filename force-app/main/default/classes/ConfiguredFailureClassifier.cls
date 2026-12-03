@@ -9,8 +9,9 @@
  *
  * A rule matches when its FailureKind__c is the failure's kind, its StatusCode__c is blank or the
  * response's status, and its ErrorMessage__c is blank or contained in the failure's text, ignoring
- * case. The text is the response body, the exception message, or each DML error written as
- * "STATUS_CODE: message", one per line, so a DML rule can match a status code too.
+ * case. The text is IntegrationFailure.text(): the response body, the exception message, each DML
+ * error written as "STATUS_CODE: message" (so a DML rule can match a status code too), or an Apex
+ * exception as "Type: message".
  *
  * Rules load with one SOQL query, not getAll(): getAll() cuts Long Text Area values to 255
  * characters, and a cut ErrorMessage__c would match more failures than its author meant. Because
@@ -21,7 +22,8 @@ public inherited sharing class ConfiguredFailureClassifier implements FailureCla
   private static final Map<IntegrationFailure.FailureKind, FailureClassifier> BUILT_IN = new Map<IntegrationFailure.FailureKind, FailureClassifier>{
     IntegrationFailure.FailureKind.HTTP_RESPONSE => new HttpFailureClassifier(),
     IntegrationFailure.FailureKind.CALLOUT_EXCEPTION => new CalloutFailureClassifier(),
-    IntegrationFailure.FailureKind.DML_ERRORS => new DmlFailureClassifier()
+    IntegrationFailure.FailureKind.DML_ERRORS => new DmlFailureClassifier(),
+    IntegrationFailure.FailureKind.APEX_EXCEPTION => new ApexExceptionClassifier()
   };
 
   private static final Map<String, FailureClass> VERDICTS = new Map<String, FailureClass>();
@@ -100,7 +102,7 @@ public inherited sharing class ConfiguredFailureClassifier implements FailureCla
         'Cannot classify a null IntegrationFailure.'
       );
     }
-    String text = searchText(failure);
+    String text = failure.text();
     FailureClass verdict = firstMatch(
       rulesFor(failure.integration),
       failure,
@@ -150,24 +152,6 @@ public inherited sharing class ConfiguredFailureClassifier implements FailureCla
       String.isBlank(rule.ErrorMessage__c) ||
       text.containsIgnoreCase(rule.ErrorMessage__c);
     return kindMatches && statusMatches && textMatches;
-  }
-
-  private static String searchText(IntegrationFailure failure) {
-    switch on failure.kind {
-      when HTTP_RESPONSE {
-        return failure.responseBody == null ? '' : failure.responseBody;
-      }
-      when CALLOUT_EXCEPTION {
-        return failure.exceptionMessage;
-      }
-      when else {
-        List<String> lines = new List<String>();
-        for (Database.Error error : failure.getDmlErrors()) {
-          lines.add(error.getStatusCode() + ': ' + error.getMessage());
-        }
-        return String.join(lines, '\n');
-      }
-    }
   }
 
   // Priority__c ascending, then DeveloperName, so the order never depends on how rules were loaded.

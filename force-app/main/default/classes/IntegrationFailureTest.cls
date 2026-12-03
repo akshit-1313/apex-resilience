@@ -171,6 +171,132 @@ private class IntegrationFailureTest {
     );
   }
 
+  @IsTest
+  static void fromExceptionCapturesTypeAndMessage() {
+    IntegrationFailure failure = IntegrationFailure.fromException(
+      'SAP_PI_Orders',
+      new NullPointerException()
+    );
+    List<String> problems = new List<String>();
+
+    if (failure.kind != IntegrationFailure.FailureKind.APEX_EXCEPTION) {
+      problems.add('kind: ' + failure.kind);
+    }
+    if (failure.exceptionType != 'System.NullPointerException') {
+      problems.add('exceptionType: ' + failure.exceptionType);
+    }
+    if (failure.statusCode != null || failure.getDmlErrors() != null) {
+      problems.add('fields for other kinds are set');
+    }
+    try {
+      IntegrationFailure.fromException('Test', null);
+      problems.add('fromException(null) did not throw');
+    } catch (IllegalArgumentException expected) {
+      checkMessage(expected, 'null Exception', problems);
+    }
+
+    Assert.areEqual(
+      0,
+      problems.size(),
+      'fromException captured the wrong values: ' + String.join(problems, '; ')
+    );
+  }
+
+  @IsTest
+  static void textDescribesEachKind() {
+    HttpResponse withBody = new HttpResponse();
+    withBody.setStatusCode(500);
+    withBody.setBody('Material does not exist');
+    HttpResponse withoutBody = new HttpResponse();
+    withoutBody.setStatusCode(503);
+    Map<String, IntegrationFailure> failures = new Map<String, IntegrationFailure>{
+      'Material does not exist' => IntegrationFailure.fromResponse(
+        'Test',
+        withBody
+      ),
+      '' => IntegrationFailure.fromResponse('Test', withoutBody),
+      'Read timed out' => IntegrationFailure.fromCalloutException(
+        'Test',
+        new CalloutException('Read timed out')
+      ),
+      'UNABLE_TO_LOCK_ROW: locked\nREQUIRED_FIELD_MISSING: Name' => IntegrationFailure.fromDmlErrors(
+        'Test',
+        dmlErrors(
+          '[{"statusCode":"UNABLE_TO_LOCK_ROW","message":"locked","fields":[]},' +
+          '{"statusCode":"REQUIRED_FIELD_MISSING","message":"Name","fields":[]}]'
+        )
+      ),
+      'System.LimitException: Apex CPU time limit exceeded' => IntegrationFailure.fromExceptionDetails(
+        'Test',
+        'System.LimitException',
+        'Apex CPU time limit exceeded'
+      )
+    };
+    List<String> mismatches = new List<String>();
+
+    for (String expectedText : failures.keySet()) {
+      String actualText = failures.get(expectedText).text();
+      if (actualText != expectedText) {
+        mismatches.add(
+          'expected "' + expectedText + '", got "' + actualText + '"'
+        );
+      }
+    }
+
+    Assert.areEqual(
+      0,
+      mismatches.size(),
+      'Wrong failure text: ' + String.join(mismatches, '; ')
+    );
+  }
+
+  @IsTest
+  static void signatureIgnoresNumbersButNotWords() {
+    String first = httpFailure(500, 'Order 4711 failed at 2026-12-02T10:15:00Z')
+      .signature();
+    List<String> problems = new List<String>();
+
+    if (first.length() != 64) {
+      problems.add(
+        'a SHA-256 hex digest has 64 characters, got ' + first.length()
+      );
+    }
+    if (
+      httpFailure(500, 'Order 9 failed at 2026-12-03T23:59:59Z').signature() !=
+      first
+    ) {
+      problems.add('only numbers differ, so the signature must be the same');
+    }
+    if (
+      httpFailure(500, 'Order 4711 rejected at 2026-12-02T10:15:00Z')
+        .signature() == first
+    ) {
+      problems.add('different words must give a different signature');
+    }
+    if (
+      httpFailure(502, 'Order 4711 failed at 2026-12-02T10:15:00Z')
+        .signature() == first
+    ) {
+      problems.add('a different status code must give a different signature');
+    }
+
+    Assert.areEqual(
+      0,
+      problems.size(),
+      'Signature is wrong: ' + String.join(problems, '; ')
+    );
+  }
+
+  private static IntegrationFailure httpFailure(
+    Integer statusCode,
+    String body
+  ) {
+    HttpResponse response = new HttpResponse();
+    response.setStatusCode(statusCode);
+    response.setBody(body);
+    return IntegrationFailure.fromResponse('Test', response);
+  }
+
   private static void checkMessage(
     Exception thrown,
     String expectedText,
