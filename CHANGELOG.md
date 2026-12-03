@@ -53,5 +53,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `IntegrationRequests.submit()` with idempotency keys, and dispatch through `IntegrationDispatchJob`
   (a Queueable per request) and `IntegrationDispatchFinalizer`, which records a job that died and
   enqueues retries due within 10 minutes. A dispatch token guarantees one job per attempt.
+- `IntegrationSweeper`: a scheduled batch (every 15 minutes) that dispatches due requests no job
+  owns and recovers orphans whose job and Finalizer both died.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main
