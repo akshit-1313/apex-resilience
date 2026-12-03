@@ -203,6 +203,47 @@ private class IntegrationFailureTest {
   }
 
   @IsTest
+  static void fromDmlExceptionKeepsTheStatusCodes() {
+    IntegrationFailure fromRealDml;
+    try {
+      insert new Account();
+    } catch (DmlException error) {
+      fromRealDml = IntegrationFailure.fromDmlException('Test', error);
+    }
+    IntegrationFailure fromConstructed = IntegrationFailure.fromDmlException(
+      'Test',
+      new DmlException('built in code, no rows')
+    );
+    List<String> problems = new List<String>();
+
+    if (fromRealDml == null) {
+      problems.add('inserting an Account with no Name should throw');
+    } else if (
+      fromRealDml.kind != IntegrationFailure.FailureKind.DML_ERRORS ||
+      fromRealDml.getDmlErrors()[0].getStatusCode() !=
+      StatusCode.REQUIRED_FIELD_MISSING
+    ) {
+      problems.add('real DmlException: ' + fromRealDml.text());
+    }
+    if (fromConstructed.kind != IntegrationFailure.FailureKind.APEX_EXCEPTION) {
+      problems.add('a DmlException with no rows is an Apex exception');
+    }
+    try {
+      IntegrationFailure.fromDmlException('Test', null);
+      problems.add('fromDmlException(null) did not throw');
+    } catch (IllegalArgumentException expected) {
+      checkMessage(expected, 'null DmlException', problems);
+    }
+
+    Assert.areEqual(
+      0,
+      problems.size(),
+      'fromDmlException captured the wrong values: ' +
+      String.join(problems, '; ')
+    );
+  }
+
+  @IsTest
   static void textDescribesEachKind() {
     HttpResponse withBody = new HttpResponse();
     withBody.setStatusCode(500);

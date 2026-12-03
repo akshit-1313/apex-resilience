@@ -45,5 +45,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `IntegrationRequestAdmin` permission set.
 - `IntegrationBackoff`: exponential backoff with full jitter in whole minutes (ceiling 2^(n-1),
   capped at 60).
+- `IntegrationRequestHandler` (the work behind a request) and `IntegrationDispatcher`, which runs
+  one attempt and records its outcome: Succeeded, Queued for a retry, NeedsAttention (TERMINAL) or
+  DeadLettered. A request that fails identically until its attempts run out is recorded as POISON;
+  a repeated `LimitException` is dead-lettered after one retry.
+  `IntegrationFailure.fromDmlException` keeps a thrown DML error's status codes.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main
