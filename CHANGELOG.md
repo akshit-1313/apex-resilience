@@ -70,5 +70,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   can't take the org's whole async allowance.
 - `IntegrationDmlRetry`: partial DML for batch jobs that queues only RETRYABLE rows (row locks) on
   the ledger for a later retry, and returns every other failure to the caller.
+- `NebulaLoggerAdapter`: failed attempts are logged to Nebula Logger when it's installed, through its
+  `Callable` interface, with no package dependency. ADR 010.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

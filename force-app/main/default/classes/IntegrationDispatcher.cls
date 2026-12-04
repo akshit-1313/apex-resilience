@@ -172,6 +172,7 @@ public inherited sharing class IntegrationDispatcher {
     if (breaker != null) {
       breaker.record(request.Integration__c, failure, outcome.LastVerdict__c);
     }
+    NebulaLoggerAdapter.logFailedAttempt(request, outcome, failure);
     return outcome;
   }
 
