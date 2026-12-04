@@ -14,6 +14,7 @@
  * - A LimitException that repeats on the next attempt: DeadLettered as POISON. A limit is usually
  *   deterministic for the same message, so it is retried once.
  * - TERMINAL: NeedsAttention, for a person to fix the cause and replay.
+ * - An open circuit (IntegrationCircuitBreaker): no attempt; the request waits for the cooldown.
  * - POISON: DeadLettered.
  *
  * All reads and writes are in system mode: the ledger is the library's own state, and at API 67
@@ -36,18 +37,29 @@ public inherited sharing class IntegrationDispatcher {
   private static final String LIMIT_EXCEPTION = 'System.LimitException';
 
   private final FailureClassifier classifier;
+  private final IntegrationCircuitBreaker breaker;
 
   /**
    * @description Creates a dispatcher that classifies with ConfiguredFailureClassifier, so the
    * org's FailureClassificationRule__mdt overrides apply. Runs one SOQL query.
    */
   public IntegrationDispatcher() {
-    this(new ConfiguredFailureClassifier());
+    this(new ConfiguredFailureClassifier(), new IntegrationCircuitBreaker());
   }
 
   @TestVisible
   private IntegrationDispatcher(FailureClassifier classifier) {
+    this(classifier, null);
+  }
+
+  // A null breaker turns the circuit breaker off, so tests of outcomes aren't affected by it.
+  @TestVisible
+  private IntegrationDispatcher(
+    FailureClassifier classifier,
+    IntegrationCircuitBreaker breaker
+  ) {
     this.classifier = classifier;
+    this.breaker = breaker;
   }
 
   /**
@@ -84,7 +96,30 @@ public inherited sharing class IntegrationDispatcher {
    * @return the fields written to the request, including Status__c and NextAttemptAt__c
    */
   public IntegrationRequest__c attempt(IntegrationRequest__c request) {
+    Datetime openUntil = breaker == null
+      ? null
+      : breaker.blockedUntil(request.Integration__c);
+    if (openUntil != null) {
+      return deferForOpenCircuit(request, openUntil);
+    }
     return recordOutcome(request, runHandler(request));
+  }
+
+  // The circuit is open: no attempt is made or counted. The dispatch that brought the request here
+  // made no attempt either, so it is given back and a long outage can't trip the dispatch-loop cap.
+  private IntegrationRequest__c deferForOpenCircuit(
+    IntegrationRequest__c request,
+    Datetime openUntil
+  ) {
+    IntegrationRequest__c deferred = new IntegrationRequest__c(
+      Id = request.Id,
+      Status__c = QUEUED,
+      NextAttemptAt__c = breaker.deferUntil(request.Integration__c, openUntil),
+      DispatchToken__c = null,
+      Dispatches__c = Math.max(0, count(request.Dispatches__c) - 1)
+    );
+    Database.update(deferred, AccessLevel.SYSTEM_MODE);
+    return deferred;
   }
 
   /**
@@ -134,6 +169,9 @@ public inherited sharing class IntegrationDispatcher {
       applyFailure(request, outcome, failure);
     }
     Database.update(outcome, AccessLevel.SYSTEM_MODE);
+    if (breaker != null) {
+      breaker.record(request.Integration__c, failure, outcome.LastVerdict__c);
+    }
     return outcome;
   }
 
