@@ -8,8 +8,8 @@ An open-source Apex library for Salesforce integrations that fail gracefully. It
 **classification comes before retry.**
 
 > [!WARNING]
-> **Status: v0.1 in preparation.** The library is complete through Stage 4 and tested, but there
-> is no released package yet, and the API may still change before 1.0.
+> **Status: unreleased.** Everything on the roadmap through v0.2 is built and tested, but there is
+> no released package yet, and the API may still change before 1.0.
 
 ## Why
 
@@ -338,7 +338,7 @@ The design decisions behind the library are recorded in [docs/adr](docs/adr/READ
 | 2     | A request ledger (custom object); dispatch through Queueable and Transaction Finalizer; backoff with full jitter; idempotency keys; dead-letter status. Done. |
 | 3     | A scheduled sweeper that recovers orphaned requests; an invocable replay action; a purge job. Done.                                                           |
 | 4     | The v0.1 unlocked package: example handler, ADRs and release runbook done; the package version is created by the maintainer ([releasing](docs/releasing.md))  |
-| Later | Circuit breaker, a row-lock retry helper for batch DML, bulkheads, a Nebula Logger adapter                                                                    |
+| v0.2  | Circuit breaker, a row-lock retry helper for batch DML, bulkheads, a Nebula Logger adapter. Done; JWT-based CI is a [runbook](docs/ci-jwt.md)                 |
 
 ## Prior art
 
