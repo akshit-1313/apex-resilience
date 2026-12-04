@@ -16,5 +16,9 @@
   "name": "apex-resilience",
   "namespace": "",
   "sfdcLoginUrl": "https://login.salesforce.com",
-  "sourceApiVersion": "67.0"
+  "sourceApiVersion": "67.0",
+  "packageAliases": {
+    "apex-resilience": "0HoNS0000006aX30AI",
+    "apex-resilience@0.1.0-1": "04tNS000000dvfxYAA"
+  }
 }
