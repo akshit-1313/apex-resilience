@@ -68,5 +68,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   attempts.
 - Bulkheads: `dispatch()` respects `IntegrationPolicy__mdt.MaxConcurrent__c`, so one integration
   can't take the org's whole async allowance.
+- `IntegrationDmlRetry`: partial DML for batch jobs that queues only RETRYABLE rows (row locks) on
+  the ledger for a later retry, and returns every other failure to the caller.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main
