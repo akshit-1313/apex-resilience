@@ -196,6 +196,19 @@ IntegrationRequests.submit(new IntegrationRequest__c(
 - Ledger reads and writes are in system mode: callers need no field access to the ledger, and the
   `IntegrationRequestAdmin` permission set is for the people who work the queue.
 
+### Per-integration policies
+
+`IntegrationPolicy__mdt` records tune one integration without code. Leave a field blank for the
+default.
+
+| Field                       | Default  | Meaning                                                              |
+| --------------------------- | -------- | -------------------------------------------------------------------- |
+| `Integration`               | required | The integration's name, matched without regard to case               |
+| `Max Attempts`              | 5        | Attempt cap for a request that sets none                             |
+| `Max Concurrent`            | no cap   | Bulkhead: the most requests of this integration enqueued at once     |
+| `Circuit Failure Threshold` | 5        | Consecutive RETRYABLE failures that open the circuit; 0 turns it off |
+| `Circuit Cooldown Minutes`  | 5        | How long an open circuit waits before letting an attempt through     |
+
 ### Operations
 
 Run this once after installing, from Anonymous Apex, to schedule the sweeper every 15 minutes:
