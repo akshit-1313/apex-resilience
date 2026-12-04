@@ -82,7 +82,8 @@ public inherited sharing class IntegrationRequests {
 
   /**
    * @description Enqueues the next attempt of each request that is due within 10 minutes, while
-   * enqueue capacity lasts. Each enqueue writes a fresh dispatch token, so only that job may run
+   * enqueue capacity lasts and the integration's bulkhead (IntegrationPolicy__mdt.MaxConcurrent__c)
+   * has room. Each enqueue writes a fresh dispatch token, so only that job may run
    * the attempt. A request already enqueued twice its attempt cap is dead-lettered instead.
    * @param requests Queued requests, loaded with IntegrationDispatcher.load or the sweeper's query
    * @return how many jobs were enqueued
@@ -90,17 +91,23 @@ public inherited sharing class IntegrationRequests {
   public static Integer dispatch(List<IntegrationRequest__c> requests) {
     List<IntegrationRequest__c> updates = new List<IntegrationRequest__c>();
     Datetime now = System.now();
+    Map<String, Integer> inFlight = inFlightByIntegration(requests, now);
     for (IntegrationRequest__c request : requests) {
       if (dispatchLoopDetected(request)) {
         updates.add(deadLetterLoop(request));
         continue;
       }
       Integer delay = minutesUntil(request.NextAttemptAt__c, now);
-      if (delay > MAX_QUEUEABLE_DELAY_MINUTES || !hasEnqueueCapacity()) {
+      if (
+        delay > MAX_QUEUEABLE_DELAY_MINUTES ||
+        !hasEnqueueCapacity() ||
+        bulkheadFull(request.Integration__c, inFlight)
+      ) {
         continue;
       }
       String token = newToken();
       if (enqueue(new IntegrationDispatchJob(request.Id, token), delay)) {
+        countInFlight(request.Integration__c, inFlight);
         updates.add(
           new IntegrationRequest__c(
             Id = request.Id,
@@ -112,6 +119,68 @@ public inherited sharing class IntegrationRequests {
     }
     Database.update(updates, AccessLevel.SYSTEM_MODE);
     return updates.size();
+  }
+
+  // Bulkheads: requests of an integration with IntegrationPolicy__mdt.MaxConcurrent__c that are
+  // enqueued now (Queued, with a token, and not orphaned). Orphans don't count: their jobs died, and
+  // counting them could fill every slot forever. Keys are lower case, as integration names match.
+  private static Map<String, Integer> inFlightByIntegration(
+    List<IntegrationRequest__c> requests,
+    Datetime now
+  ) {
+    Set<String> capped = new Set<String>();
+    for (IntegrationRequest__c request : requests) {
+      if (IntegrationPolicies.maxConcurrent(request.Integration__c) != null) {
+        capped.add(request.Integration__c.toLowerCase());
+      }
+    }
+    Map<String, Integer> inFlight = new Map<String, Integer>();
+    if (capped.isEmpty()) {
+      return inFlight;
+    }
+    Datetime orphanCutoff = now.addMinutes(-IntegrationSweeper.ORPHAN_MINUTES);
+    for (AggregateResult row : [
+      SELECT Integration__c integration, COUNT(Id) jobs
+      FROM IntegrationRequest__c
+      WHERE
+        Status__c = :IntegrationDispatcher.QUEUED
+        AND DispatchToken__c != NULL
+        AND NextAttemptAt__c > :orphanCutoff
+        AND Integration__c IN :capped
+      WITH SYSTEM_MODE
+      GROUP BY Integration__c
+    ]) {
+      String key = ((String) row.get('integration')).toLowerCase();
+      Integer jobs = (Integer) row.get('jobs');
+      inFlight.put(
+        key,
+        (inFlight.containsKey(key) ? inFlight.get(key) : 0) + jobs
+      );
+    }
+    return inFlight;
+  }
+
+  private static Boolean bulkheadFull(
+    String integration,
+    Map<String, Integer> inFlight
+  ) {
+    Integer cap = IntegrationPolicies.maxConcurrent(integration);
+    if (cap == null) {
+      return false;
+    }
+    Integer current = inFlight.get(integration.toLowerCase());
+    return current != null && current >= cap;
+  }
+
+  private static void countInFlight(
+    String integration,
+    Map<String, Integer> inFlight
+  ) {
+    if (IntegrationPolicies.maxConcurrent(integration) == null) {
+      return;
+    }
+    String key = integration.toLowerCase();
+    inFlight.put(key, (inFlight.containsKey(key) ? inFlight.get(key) : 0) + 1);
   }
 
   /**
