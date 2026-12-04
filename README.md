@@ -327,7 +327,8 @@ IntegrationSweeper.schedule();       // every 15 minutes
 IntegrationRequestPurge.schedule();  // daily at 02:00, keeps succeeded requests 30 days
 ```
 
-The design decisions behind the library are recorded in [docs/adr](docs/adr/README.md).
+The design decisions behind the library are recorded in [docs/adr](docs/adr/README.md), and the
+[article](docs/article.md) tells the story of why and how it was built.
 
 ## Roadmap
 

@@ -1,7 +1,7 @@
 # 002. Keep retry state in a custom object
 
-- **Status:** Proposed
-- **Date:** 2026-10-28
+- **Status:** Accepted (2026-12-04)
+- **Proposed:** 2026-10-28
 
 ## Context
 

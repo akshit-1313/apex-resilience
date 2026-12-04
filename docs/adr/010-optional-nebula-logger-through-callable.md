@@ -1,7 +1,7 @@
 # 010. Integrate with Nebula Logger optionally, through Callable
 
-- **Status:** Proposed
-- **Date:** 2026-12-03
+- **Status:** Accepted (2026-12-04)
+- **Proposed:** 2026-12-03
 
 ## Context
 
