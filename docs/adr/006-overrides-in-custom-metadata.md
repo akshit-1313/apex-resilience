@@ -1,7 +1,7 @@
 # 006. Per-integration overrides in Custom Metadata, loaded by SOQL
 
-- **Status:** Proposed
-- **Date:** 2026-11-01
+- **Status:** Accepted (2026-12-04)
+- **Proposed:** 2026-11-01
 
 ## Context
 

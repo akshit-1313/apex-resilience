@@ -74,5 +74,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `Callable` interface, with no package dependency. ADR 010.
 - `docs/ci-jwt.md`: a runbook for moving CI's Dev Hub login to the JWT bearer flow with an External
   Client App.
+- ADRs 001 to 010 accepted, and `docs/article.md`, the story of why and how the library was built.
 
 [Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main

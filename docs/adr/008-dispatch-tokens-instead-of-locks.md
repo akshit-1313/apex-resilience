@@ -1,7 +1,7 @@
 # 008. Dispatch tokens instead of row locks
 
-- **Status:** Proposed
-- **Date:** 2026-12-02
+- **Status:** Accepted (2026-12-04)
+- **Proposed:** 2026-12-02
 
 ## Context
 
