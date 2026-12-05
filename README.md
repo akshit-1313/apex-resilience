@@ -7,9 +7,9 @@ _Decide what to retry. Retry it safely. Park what will never succeed._
 An open-source Apex library for Salesforce integrations that fail gracefully. Its core idea:
 **classification comes before retry.**
 
-> [!WARNING]
-> **Status: unreleased.** Everything on the roadmap through v0.2 is built and tested, but there is
-> no released package yet, and the API may still change before 1.0.
+> [!NOTE]
+> **Status: v0.1.0 released.** Everything on the roadmap through v0.2 is built, tested and in the
+> package. The API may still change before 1.0.
 
 ## Why
 
@@ -312,13 +312,17 @@ a matching rule, a 2xx still throws `IllegalArgumentException`.
 
 ## Installing
 
-There is no released package yet; [docs/releasing.md](docs/releasing.md) describes how versions are
-built. Until then, deploy the source to a sandbox or scratch org:
+Install the unlocked package, v0.1.0, from
+[this link](https://login.salesforce.com/packaging/installPackage.apexp?p0=04tNS000000dvfxYAA)
+(use `test.salesforce.com` in place of `login.salesforce.com` for a sandbox), or with the CLI:
 
 ```sh
-sf project deploy start --source-dir force-app --target-org <your-org>
+sf package install --package 04tNS000000dvfxYAA --target-org <your-org> --wait 15
 sf org assign permset --name IntegrationRequestAdmin --target-org <your-org>
 ```
+
+The package holds `force-app` only; the example handler in `examples/` is not part of it.
+[docs/releasing.md](docs/releasing.md) describes how versions are built.
 
 Then schedule the background jobs once, from Anonymous Apex:
 
@@ -338,7 +342,7 @@ The design decisions behind the library are recorded in [docs/adr](docs/adr/READ
 | 1     | A classifier interface; classification of callout exceptions and DML results; per-integration overrides in Custom Metadata. Done.                             |
 | 2     | A request ledger (custom object); dispatch through Queueable and Transaction Finalizer; backoff with full jitter; idempotency keys; dead-letter status. Done. |
 | 3     | A scheduled sweeper that recovers orphaned requests; an invocable replay action; a purge job. Done.                                                           |
-| 4     | The v0.1 unlocked package: example handler, ADRs and release runbook done; the package version is created by the maintainer ([releasing](docs/releasing.md))  |
+| 4     | The v0.1 unlocked package, an example handler, ADRs and a release runbook. Done: v0.1.0 released.                                                             |
 | v0.2  | Circuit breaker, a row-lock retry helper for batch DML, bulkheads, a Nebula Logger adapter. Done; JWT-based CI is a [runbook](docs/ci-jwt.md)                 |
 
 ## Prior art

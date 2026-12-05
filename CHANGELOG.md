@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
+The first released unlocked package version (`04tNS000000dvfxYAA`).
+
 ### Added
 
 - Project scaffolding: Salesforce DX project (API 67.0, no namespace), Prettier with the Apex
@@ -76,4 +80,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Client App.
 - ADRs 001 to 010 accepted, and `docs/article.md`, the story of why and how the library was built.
 
-[Unreleased]: https://github.com/akshit-1313/apex-resilience/commits/main
+[Unreleased]: https://github.com/akshit-1313/apex-resilience/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/akshit-1313/apex-resilience/releases/tag/v0.1.0
