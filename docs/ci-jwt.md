@@ -51,15 +51,17 @@ Replace the `sf org login sfdx-url` step's command with:
     SF_DEVHUB_USERNAME: ${{ secrets.SF_DEVHUB_USERNAME }}
   run: |
     key_file="$RUNNER_TEMP/server.key"
-    printf '%s\n' "$SF_JWT_KEY" > "$key_file"
+    trap 'rm -f "$key_file"' EXIT
+    (umask 077 && printf '%s\n' "$SF_JWT_KEY" > "$key_file")
     sf org login jwt --client-id "$SF_CLIENT_ID" --jwt-key-file "$key_file" \
       --username "$SF_DEVHUB_USERNAME" --alias devhub --set-default-dev-hub --json \
       | jq -r 'if .status == 0 then "Logged in to the Dev Hub." else .message end'
-    rm -f "$key_file"
 ```
 
-The key is written to the runner's temp directory only for the login and removed straight after;
-`--json` with `jq` keeps tokens out of the log, as the current step does.
+The key is written to the runner's temp directory, readable only by its owner, just for the login.
+The `trap` removes it when the step exits, even when the login fails: the job runs bash with `-e`,
+so a plain `rm` after the login would be skipped on failure. `--json` with `jq` keeps tokens out of
+the log.
 
 ## 5. Verify, then retire the old secret
 
