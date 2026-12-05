@@ -122,6 +122,13 @@ jobs:
     defaults:
       run:
         shell: bash
+    # Scratch-org signup copies the Dev Hub session's app into the new org, and it can't copy an
+    # External Client App: signup fails with C-1016 (forcedotcom/cli#3515). These variables (sf
+    # 2.147.7 and later) make signup use PlatformCLI, Salesforce's built-in CLI app, instead. They
+    # become no-ops once the platform can copy External Client Apps.
+    env:
+      SF_SCRATCH_SIGNUP_CONNECTED_APP: PlatformCLI
+      SF_SCRATCH_SIGNUP_CALLBACK_URL: http://localhost:1717/OauthRedirect
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

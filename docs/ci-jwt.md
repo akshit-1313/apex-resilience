@@ -63,6 +63,23 @@ The `trap` removes it when the step exits, even when the login fails: the job ru
 so a plain `rm` after the login would be skipped on failure. `--json` with `jq` keeps tokens out of
 the log.
 
+The `scratch-org-tests` job also needs two environment variables. Scratch-org signup copies the
+Dev Hub session's app into the new org, and it can't copy an External Client App, so
+`sf org create scratch` fails with error C-1016 (_"We encountered a problem while attempting to
+configure and approve the Connected App for your org"_). Since sf 2.147.7 these make signup use
+`PlatformCLI`, Salesforce's built-in CLI app, which every org has:
+
+```yaml
+env:
+  SF_SCRATCH_SIGNUP_CONNECTED_APP: PlatformCLI
+  SF_SCRATCH_SIGNUP_CALLBACK_URL: http://localhost:1717/OauthRedirect
+```
+
+The scratch org was signed in through `PlatformCLI` with the auth URL too, so nothing changes for
+it; only the Dev Hub login moves to JWT. See
+[forcedotcom/cli#3515](https://github.com/forcedotcom/cli/issues/3515). The variables become
+no-ops once the platform can copy External Client Apps.
+
 ## 5. Verify, then retire the old secret
 
 Open a PR that only changes this step and confirm the `scratch-org-tests` job logs in and passes.
