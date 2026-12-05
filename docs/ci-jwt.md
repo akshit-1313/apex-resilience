@@ -51,15 +51,34 @@ Replace the `sf org login sfdx-url` step's command with:
     SF_DEVHUB_USERNAME: ${{ secrets.SF_DEVHUB_USERNAME }}
   run: |
     key_file="$RUNNER_TEMP/server.key"
-    printf '%s\n' "$SF_JWT_KEY" > "$key_file"
+    trap 'rm -f "$key_file"' EXIT
+    (umask 077 && printf '%s\n' "$SF_JWT_KEY" > "$key_file")
     sf org login jwt --client-id "$SF_CLIENT_ID" --jwt-key-file "$key_file" \
       --username "$SF_DEVHUB_USERNAME" --alias devhub --set-default-dev-hub --json \
       | jq -r 'if .status == 0 then "Logged in to the Dev Hub." else .message end'
-    rm -f "$key_file"
 ```
 
-The key is written to the runner's temp directory only for the login and removed straight after;
-`--json` with `jq` keeps tokens out of the log, as the current step does.
+The key is written to the runner's temp directory, readable only by its owner, just for the login.
+The `trap` removes it when the step exits, even when the login fails: the job runs bash with `-e`,
+so a plain `rm` after the login would be skipped on failure. `--json` with `jq` keeps tokens out of
+the log.
+
+The `scratch-org-tests` job also needs two environment variables. Scratch-org signup copies the
+Dev Hub session's app into the new org, and it can't copy an External Client App, so
+`sf org create scratch` fails with error C-1016 (_"We encountered a problem while attempting to
+configure and approve the Connected App for your org"_). Since sf 2.147.7 these make signup use
+`PlatformCLI`, Salesforce's built-in CLI app, which every org has:
+
+```yaml
+env:
+  SF_SCRATCH_SIGNUP_CONNECTED_APP: PlatformCLI
+  SF_SCRATCH_SIGNUP_CALLBACK_URL: http://localhost:1717/OauthRedirect
+```
+
+The scratch org was signed in through `PlatformCLI` with the auth URL too, so nothing changes for
+it; only the Dev Hub login moves to JWT. See
+[forcedotcom/cli#3515](https://github.com/forcedotcom/cli/issues/3515). The variables become
+no-ops once the platform can copy External Client Apps.
 
 ## 5. Verify, then retire the old secret
 

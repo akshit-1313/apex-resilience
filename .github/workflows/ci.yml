@@ -122,6 +122,13 @@ jobs:
     defaults:
       run:
         shell: bash
+    # Scratch-org signup copies the Dev Hub session's app into the new org, and it can't copy an
+    # External Client App: signup fails with C-1016 (forcedotcom/cli#3515). These variables (sf
+    # 2.147.7 and later) make signup use PlatformCLI, Salesforce's built-in CLI app, instead. They
+    # become no-ops once the platform can copy External Client Apps.
+    env:
+      SF_SCRATCH_SIGNUP_CONNECTED_APP: PlatformCLI
+      SF_SCRATCH_SIGNUP_CALLBACK_URL: http://localhost:1717/OauthRedirect
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,15 +145,22 @@ jobs:
           npm install --global @salesforce/cli@2.151.7
           sf --version
 
-      # The auth URL arrives through env and a pipe, so it never touches disk or the command line.
-      # The "-" matters: --sfdx-url-stdin takes a value and would otherwise swallow --alias.
-      # JSON output keeps the Dev Hub username and org ID out of the public log.
+      # JWT bearer flow through an External Client App (docs/ci-jwt.md): CI proves its identity
+      # with a private key and gets a short-lived session, so no refresh token is stored in GitHub.
+      # The key is on disk only for the login: owner-readable (umask 077), and the trap removes it
+      # on every exit, including a failed login under bash -e. JSON output keeps the session and
+      # org details out of the public log.
       - name: Log in to the Dev Hub
         env:
-          SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
+          SF_JWT_KEY: ${{ secrets.SF_JWT_KEY }}
+          SF_CLIENT_ID: ${{ secrets.SF_CLIENT_ID }}
+          SF_DEVHUB_USERNAME: ${{ secrets.SF_DEVHUB_USERNAME }}
         run: |
-          echo "$SFDX_AUTH_URL" \
-            | sf org login sfdx-url --sfdx-url-stdin - --alias devhub --set-default-dev-hub --json \
+          key_file="$RUNNER_TEMP/server.key"
+          trap 'rm -f "$key_file"' EXIT
+          (umask 077 && printf '%s\n' "$SF_JWT_KEY" > "$key_file")
+          sf org login jwt --client-id "$SF_CLIENT_ID" --jwt-key-file "$key_file" \
+            --username "$SF_DEVHUB_USERNAME" --alias devhub --set-default-dev-hub --json \
             | jq -r 'if .status == 0 then "Logged in to the Dev Hub." else .message end'
 
       - name: Log remaining scratch-org allocation
