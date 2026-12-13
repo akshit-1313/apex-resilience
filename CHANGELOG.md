@@ -11,6 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - CI logs in to the Dev Hub with the JWT bearer flow and an External Client App, in place of a
   stored SFDX auth URL (`docs/ci-jwt.md`).
+- The next package version is 0.2.0 (`sfdx-project.json`).
 
 ## [0.1.0] - 2026-12-05
 
