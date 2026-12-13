@@ -48,6 +48,8 @@ public without sharing class IntegrationSweeper implements Database.Batchable<SO
           Status__c,
           NextAttemptAt__c,
           MaxAttempts__c,
+          Attempts__c,
+          Replays__c,
           Dispatches__c,
           DispatchToken__c
         FROM IntegrationRequest__c

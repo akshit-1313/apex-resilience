@@ -195,9 +195,12 @@ IntegrationRequests.submit(new IntegrationRequest__c(
   transaction, so DML done before the failure is committed and a retry repeats it; a savepoint
   can't help, because Apex allows no callout after one. DML that must come earlier should be safe
   to repeat, such as an upsert on an external ID.
-- `LastVerdict__c`, `LastError__c`, `LastStatusCode__c` and `FailureSignature__c` describe the last
-  failure and are kept after a later success or replay, as history. Filter on `Status__c` for the
-  current state.
+- Every attempt adds an `IntegrationAttempt__c` row (master-detail to the request), written once
+  and never edited: the payload it ran with, its outcome, verdict, status code, error and failure
+  signature. The request holds only what scheduling needs; the **Attempts** related list shows the
+  history, newest first. `IsLatest__c` marks each request's latest attempt, so the attempt list
+  views **Needs Attention: Latest Attempt** and **Dead-lettered: Latest Attempt** show one row per
+  request with the reason it's stuck.
 - A complete, tested example lives in [examples/](examples/main/default/classes/ExampleOrderHandler.cls):
   a handler that sends an Idempotency-Key header (the request number, unchanged across retries) and
   an override rule that makes its ERP's "Material does not exist" 500 TERMINAL. It is deployed and
@@ -284,14 +287,17 @@ therefore start when the sweeper next runs, within 15 minutes.
 **Replay.** After fixing the cause of a `NeedsAttention` request (or deciding a dead-lettered one
 deserves another chance), replay it: from Flow with the **Replay Integration Requests** action, or
 from Apex with `IntegrationRequestReplay.replay(ids)`. It starts over: Queued, due now, attempts
-reset. Only `NeedsAttention` and `DeadLettered` requests are replayed. Replay is a person acting on
+reset, and `Replays__c` goes up by one. Each replay starts a new round of attempts, numbered from 1
+again; earlier rounds stay in the history, and a failure that repeats after a replay counts as the
+first of its kind. Only `NeedsAttention` and `DeadLettered` requests are replayed. Replay is a person acting on
 records, so it respects sharing: users replay only requests they can see and edit, and the
 `IntegrationRequestAdmin` permission set lets them replay any. When nothing could be replayed, the
 Flow action fails with a message saying why instead of doing nothing.
 
 **Purge.** `IntegrationRequestPurge.schedule()` deletes `Succeeded` requests older than 30 days,
 daily at 02:00 (`new IntegrationRequestPurge(days)` for another retention). Failed requests are
-never purged automatically: they're the evidence a person needs.
+never purged automatically: they're the evidence a person needs. A purged request's attempts are
+deleted with it.
 
 ### Per-integration overrides
 

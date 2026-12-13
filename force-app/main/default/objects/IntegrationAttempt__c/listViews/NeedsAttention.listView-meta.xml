@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>NeedsAttention</fullName>
+    <columns>NAME</columns>
+    <columns>Request__c</columns>
+    <columns>Integration__c</columns>
+    <columns>Verdict__c</columns>
+    <columns>StatusCode__c</columns>
+    <columns>Round__c</columns>
+    <columns>AttemptNumber__c</columns>
+    <columns>CREATED_DATE</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>IsLatest__c</field>
+        <operation>equals</operation>
+        <value>1</value>
+    </filters>
+    <filters>
+        <field>RequestStatus__c</field>
+        <operation>equals</operation>
+        <value>NeedsAttention</value>
+    </filters>
+    <label>Needs Attention: Latest Attempt</label>
+</ListView>

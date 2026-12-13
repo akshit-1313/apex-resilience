@@ -49,19 +49,19 @@ private class NebulaLoggerAdapterTest {
 
     NebulaLoggerAdapter.logFailedAttempt(
       request,
-      new IntegrationRequest__c(
-        Status__c = 'Queued',
-        LastVerdict__c = 'RETRYABLE',
-        Attempts__c = 1
+      new IntegrationAttempt__c(
+        Outcome__c = 'Queued',
+        Verdict__c = 'RETRYABLE',
+        AttemptNumber__c = 1
       ),
       http(503)
     );
     NebulaLoggerAdapter.logFailedAttempt(
       request,
-      new IntegrationRequest__c(
-        Status__c = 'NeedsAttention',
-        LastVerdict__c = 'TERMINAL',
-        Attempts__c = 2
+      new IntegrationAttempt__c(
+        Outcome__c = 'NeedsAttention',
+        Verdict__c = 'TERMINAL',
+        AttemptNumber__c = 2
       ),
       http(404)
     );
@@ -104,7 +104,7 @@ private class NebulaLoggerAdapterTest {
 
     NebulaLoggerAdapter.logFailedAttempt(
       request(),
-      new IntegrationRequest__c(Status__c = 'Succeeded'),
+      new IntegrationAttempt__c(Outcome__c = 'Succeeded'),
       null
     );
 
@@ -154,7 +154,7 @@ private class NebulaLoggerAdapterTest {
     );
     NebulaLoggerAdapter.logFailedAttempt(
       request(),
-      new IntegrationRequest__c(Status__c = 'Queued'),
+      new IntegrationAttempt__c(Outcome__c = 'Queued'),
       http(503)
     );
     Assert.isFalse(

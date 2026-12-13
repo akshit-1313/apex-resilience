@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>IsLatest__c</fullName>
+    <description>True for the request's most recent attempt: its round and number match the request's Replays and Attempts. Lets list views and reports show one row per request.</description>
+    <formula>AND(
+  AttemptNumber__c = Request__r.Attempts__c,
+  Round__c = Request__r.Replays__c
+)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Latest Attempt</label>
+    <type>Checkbox</type>
+</CustomField>

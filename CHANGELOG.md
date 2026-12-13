@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Attempt history: `IntegrationAttempt__c`, master-detail to the request, with one row per attempt
+  that is never edited: the payload it ran with, its outcome, verdict, status code, error and
+  failure signature (ADR 011). It has a tab, a page layout, an **Attempts** related list on the
+  request (newest first) and list views of each stuck request's latest attempt. The
+  `IntegrationRequestAdmin` permission set reads attempts and can't edit or delete them.
+- `Replays__c` on the request: each replay starts a new round of attempts, numbered from 1 again.
+
 ### Changed
 
 - CI logs in to the Dev Hub with the JWT bearer flow and an External Client App, in place of a
@@ -16,6 +25,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   retry, and no savepoint is possible before a callout.
 - The circuit's State field has help text: a circuit with no traffic still says Open after its
   cooldown, while its next attempt runs as a trial.
+- Whether a failure repeats (ADR 009) is read from the current round's attempt rows.
+- A request dead-lettered for a dispatch loop records that as one more attempt, with the reason.
+- `NebulaLoggerAdapter.logFailedAttempt` takes the attempt row in place of the request fields the
+  dispatcher wrote.
+
+### Removed
+
+- The request's `LastVerdict__c`, `LastError__c`, `LastStatusCode__c`, `FailureSignature__c` and
+  `SameFailureCount__c` fields: the attempt rows hold that information. Before upgrading, move any
+  report, list view or code that uses them to `IntegrationAttempt__c`. The upgrade may leave the
+  fields in your org, marked as deprecated with their data; delete them once you no longer need it.
 
 ### Fixed
 

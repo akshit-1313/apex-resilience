@@ -78,14 +78,17 @@ private class ExampleOrderHandlerTest {
     Test.stopTest();
 
     IntegrationRequest__c saved = [
-      SELECT Status__c, LastVerdict__c, Attempts__c
+      SELECT
+        Status__c,
+        Attempts__c,
+        (SELECT Verdict__c FROM Attempts__r WHERE IsLatest__c = TRUE)
       FROM IntegrationRequest__c
       WHERE Id = :requestId
       WITH SYSTEM_MODE
     ];
     Assert.areEqual(
       'NeedsAttention TERMINAL',
-      saved.Status__c + ' ' + saved.LastVerdict__c,
+      saved.Status__c + ' ' + saved.Attempts__r[0].Verdict__c,
       'Without the rule a 500 is RETRYABLE; the rule makes it TERMINAL'
     );
     Assert.areEqual(1, saved.Attempts__c, 'Not retried');

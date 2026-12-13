@@ -274,19 +274,23 @@ private class IntegrationRequestsTest {
       saved.Status__c,
       'Dead-lettered'
     );
-    IntegrationRequest__c reason = [
-      SELECT LastError__c, LastVerdict__c
-      FROM IntegrationRequest__c
-      WHERE Id = :looping.Id
+    IntegrationAttempt__c reason = [
+      SELECT Error__c, Verdict__c, Outcome__c, AttemptNumber__c
+      FROM IntegrationAttempt__c
+      WHERE Request__c = :looping.Id AND IsLatest__c = TRUE
       WITH SYSTEM_MODE
     ];
     Assert.isTrue(
-      reason.LastError__c.contains('Dispatched 10 times'),
-      'The reason is recorded'
+      reason.Error__c.contains('Dispatched 10 times'),
+      'The reason is recorded on the latest attempt'
     );
     Assert.areEqual(
-      'POISON',
-      reason.LastVerdict__c,
+      'POISON DeadLettered 1',
+      reason.Verdict__c +
+        ' ' +
+        reason.Outcome__c +
+        ' ' +
+        reason.AttemptNumber__c,
       'Recorded as POISON, so reports by verdict include it'
     );
   }
@@ -343,15 +347,15 @@ private class IntegrationRequestsTest {
         )
       );
 
-    IntegrationRequest__c saved = [
-      SELECT Status__c, LastVerdict__c
-      FROM IntegrationRequest__c
-      WHERE Id = :request.Id
+    IntegrationAttempt__c attempt = [
+      SELECT Outcome__c, Verdict__c
+      FROM IntegrationAttempt__c
+      WHERE Request__c = :request.Id AND IsLatest__c = TRUE
       WITH SYSTEM_MODE
     ];
     Assert.areEqual(
       'Queued RETRYABLE',
-      saved.Status__c + ' ' + saved.LastVerdict__c,
+      attempt.Outcome__c + ' ' + attempt.Verdict__c,
       'A limit is retried once, not parked for a person'
     );
   }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
     <deploymentStatus>Deployed</deploymentStatus>
-    <description>apex-resilience request ledger: one record per unit of integration work. Holds the payload, the attempt count, the last failure and its verdict, and when the next attempt is due. The source of truth for dispatch, retry, the sweeper and replay.</description>
+    <description>apex-resilience request ledger: one record per unit of integration work. Holds the payload to send, the attempt and replay counts, and when the next attempt is due; each attempt is recorded in Integration Attempt. The source of truth for dispatch, retry, the sweeper and replay.</description>
     <enableActivities>false</enableActivities>
     <enableBulkApi>true</enableBulkApi>
     <enableFeeds>false</enableFeeds>

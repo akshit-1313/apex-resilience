@@ -79,6 +79,21 @@ private class IntegrationDispatcherTest {
       'The attempt releases the dispatch token'
     );
     Assert.isNull(saved.NextAttemptAt__c, 'Nothing more is due');
+    IntegrationAttempt__c attempt = latestAttempt(request.Id);
+    Assert.areEqual(
+      'Succeeded 0 1 ok',
+      String.join(
+        new List<Object>{
+          attempt.Outcome__c,
+          attempt.Round__c,
+          attempt.AttemptNumber__c,
+          attempt.Payload__c
+        },
+        ' '
+      ),
+      'The attempt row: outcome, round, number and the payload it ran with'
+    );
+    Assert.isNull(attempt.Verdict__c, 'A success has no verdict');
   }
 
   @IsTest
@@ -108,8 +123,18 @@ private class IntegrationDispatcherTest {
     for (String script : expected.keySet()) {
       IntegrationRequest__c request = newRequest(HANDLER, script, 5);
       IntegrationRequest__c outcome = dispatcher().attempt(request);
-      String actual = outcome.Status__c + ' ' + outcome.LastVerdict__c;
-      String wanted = String.join(expected.get(script), ' ');
+      IntegrationAttempt__c attempt = latestAttempt(request.Id);
+      // The attempt's outcome is the status the request moved to.
+      String actual =
+        outcome.Status__c +
+        ' ' +
+        attempt.Verdict__c +
+        ' ' +
+        attempt.Outcome__c;
+      String wanted =
+        String.join(expected.get(script), ' ') +
+        ' ' +
+        expected.get(script)[0];
       if (actual != wanted) {
         mismatches.add(script + ': expected ' + wanted + ', got ' + actual);
       }
@@ -135,8 +160,10 @@ private class IntegrationDispatcherTest {
         outcome.NextAttemptAt__c <= System.now().addMinutes(1),
       'After 1 attempt the ceiling is 1 minute, got ' + outcome.NextAttemptAt__c
     );
-    Assert.areEqual(503, outcome.LastStatusCode__c, 'Status code recorded');
-    Assert.areEqual('busy', outcome.LastError__c, 'Failure text recorded');
+    IntegrationAttempt__c attempt = latestAttempt(request.Id);
+    Assert.areEqual(503, attempt.StatusCode__c, 'Status code recorded');
+    Assert.areEqual('busy', attempt.Error__c, 'Failure text recorded');
+    Assert.isNotNull(attempt.Signature__c, 'Signature recorded');
   }
 
   @IsTest
@@ -168,18 +195,23 @@ private class IntegrationDispatcherTest {
 
     Assert.areEqual(
       'DeadLettered POISON',
-      lastIdentical.Status__c + ' ' + lastIdentical.LastVerdict__c,
+      lastIdentical.Status__c + ' ' + latestAttempt(identical.Id).Verdict__c,
       'Failing identically on every attempt is POISON'
     );
     Assert.areEqual(
-      3,
-      lastIdentical.SameFailureCount__c,
-      'Three identical failures'
+      'DeadLettered RETRYABLE',
+      lastVarying.Status__c + ' ' + latestAttempt(varying.Id).Verdict__c,
+      'Out of attempts but failing differently stays RETRYABLE'
     );
     Assert.areEqual(
-      'DeadLettered RETRYABLE',
-      lastVarying.Status__c + ' ' + lastVarying.LastVerdict__c,
-      'Out of attempts but failing differently stays RETRYABLE'
+      3,
+      [
+        SELECT COUNT()
+        FROM IntegrationAttempt__c
+        WHERE Request__c = :identical.Id
+        WITH SYSTEM_MODE
+      ],
+      'One attempt row per attempt'
     );
   }
 
@@ -193,17 +225,18 @@ private class IntegrationDispatcherTest {
     );
 
     IntegrationRequest__c first = dispatcher().recordOutcome(request, limitHit);
+    String firstVerdict = latestAttempt(request.Id).Verdict__c;
     IntegrationRequest__c second = dispatcher()
       .recordOutcome(reload(request), limitHit);
 
     Assert.areEqual(
       'Queued RETRYABLE',
-      first.Status__c + ' ' + first.LastVerdict__c,
+      first.Status__c + ' ' + firstVerdict,
       'The first LimitException is retried'
     );
     Assert.areEqual(
       'DeadLettered POISON',
-      second.Status__c + ' ' + second.LastVerdict__c,
+      second.Status__c + ' ' + latestAttempt(request.Id).Verdict__c,
       'The same LimitException again is dead-lettered'
     );
   }
@@ -219,13 +252,12 @@ private class IntegrationDispatcherTest {
     for (String label : handlers.keySet()) {
       IntegrationRequest__c outcome = dispatcher()
         .attempt(newRequest(handlers.get(label), 'ok', 5));
+      String error = latestAttempt(outcome.Id).Error__c;
       if (
         outcome.Status__c != IntegrationDispatcher.NEEDS_ATTENTION ||
-        !outcome.LastError__c.contains('HandlerException')
+        !error.contains('HandlerException')
       ) {
-        problems.add(
-          label + ': ' + outcome.Status__c + ', ' + outcome.LastError__c
-        );
+        problems.add(label + ': ' + outcome.Status__c + ', ' + error);
       }
     }
 
@@ -248,6 +280,81 @@ private class IntegrationDispatcherTest {
   }
 
   @IsTest
+  static void theSameFailureRunCountsBackToADifferentOutcome() {
+    // Each row: the earlier signatures, newest first, and the run including this failure, "a".
+    Map<String, Integer> expected = new Map<String, Integer>{
+      '' => 1,
+      'a' => 2,
+      'a,a' => 3,
+      'b,a' => 1,
+      'a,b,a' => 2,
+      'null,a' => 1
+    };
+    List<String> mismatches = new List<String>();
+
+    for (String row : expected.keySet()) {
+      List<String> earlier = new List<String>();
+      for (String signature : row.split(',')) {
+        if (signature != '') {
+          earlier.add(signature == 'null' ? null : signature);
+        }
+      }
+      Integer run = IntegrationDispatcher.sameFailureRun('a', earlier);
+      if (run != expected.get(row)) {
+        mismatches.add(
+          '[' + row + ']: expected ' + expected.get(row) + ', got ' + run
+        );
+      }
+    }
+
+    Assert.areEqual(
+      0,
+      mismatches.size(),
+      'A success (null) or a different failure ends the run: ' +
+      String.join(mismatches, '; ')
+    );
+  }
+
+  @IsTest
+  static void anEarlierRoundDoesNotCountTowardsTheRun() {
+    IntegrationRequest__c request = newRequest(HANDLER, 'http:503:busy', 2);
+    IntegrationFailure busy = IntegrationFailure.fromResponse(
+      'SAP_PI_Orders',
+      response(503, 'busy')
+    );
+    // Round 0 failed twice the same way, then the request was replayed.
+    Database.insert(
+      new List<IntegrationAttempt__c>{
+        attemptRow(request.Id, 0, 1, busy.signature()),
+        attemptRow(request.Id, 0, 2, busy.signature())
+      },
+      AccessLevel.SYSTEM_MODE
+    );
+    Database.update(
+      new IntegrationRequest__c(Id = request.Id, Replays__c = 1),
+      AccessLevel.SYSTEM_MODE
+    );
+
+    IntegrationRequest__c outcome = dispatcher()
+      .recordOutcome(reload(request), busy);
+
+    IntegrationAttempt__c attempt = latestAttempt(request.Id);
+    Assert.areEqual(
+      'Queued RETRYABLE 1 1',
+      String.join(
+        new List<Object>{
+          outcome.Status__c,
+          attempt.Verdict__c,
+          attempt.Round__c,
+          attempt.AttemptNumber__c
+        },
+        ' '
+      ),
+      'After a replay the same failure is the first of its round: retried, not POISON'
+    );
+  }
+
+  @IsTest
   static void loadReturnsNullForADeletedRequest() {
     IntegrationRequest__c request = newRequest(HANDLER, 'ok', 5);
     Database.delete(request, AccessLevel.SYSTEM_MODE);
@@ -264,6 +371,46 @@ private class IntegrationDispatcherTest {
       new IntegrationDispatcher(),
       'The default dispatcher loads the org rules'
     );
+  }
+
+  private static IntegrationAttempt__c latestAttempt(Id requestId) {
+    return [
+      SELECT
+        Outcome__c,
+        Verdict__c,
+        StatusCode__c,
+        Error__c,
+        Signature__c,
+        Round__c,
+        AttemptNumber__c,
+        Payload__c
+      FROM IntegrationAttempt__c
+      WHERE Request__c = :requestId AND IsLatest__c = TRUE
+      WITH SYSTEM_MODE
+    ];
+  }
+
+  private static IntegrationAttempt__c attemptRow(
+    Id requestId,
+    Integer round,
+    Integer attemptNumber,
+    String signature
+  ) {
+    return new IntegrationAttempt__c(
+      Request__c = requestId,
+      Round__c = round,
+      AttemptNumber__c = attemptNumber,
+      Signature__c = signature,
+      Outcome__c = 'Queued',
+      Verdict__c = 'RETRYABLE'
+    );
+  }
+
+  private static HttpResponse response(Integer statusCode, String body) {
+    HttpResponse response = new HttpResponse();
+    response.setStatusCode(statusCode);
+    response.setBody(body);
+    return response;
   }
 
   private static IntegrationRequest__c reload(IntegrationRequest__c request) {

@@ -4,8 +4,6 @@
     <columns>NAME</columns>
     <columns>Integration__c</columns>
     <columns>Status__c</columns>
-    <columns>LastVerdict__c</columns>
-    <columns>LastStatusCode__c</columns>
     <columns>Attempts__c</columns>
     <columns>NextAttemptAt__c</columns>
     <columns>LastAttemptAt__c</columns>
