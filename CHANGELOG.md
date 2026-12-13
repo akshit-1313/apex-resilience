@@ -12,6 +12,32 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - CI logs in to the Dev Hub with the JWT bearer flow and an External Client App, in place of a
   stored SFDX auth URL (`docs/ci-jwt.md`).
 - The next package version is 0.2.0 (`sfdx-project.json`).
+- The handler contract says to do DML last: DML before a failure is committed and repeated on
+  retry, and no savepoint is possible before a callout.
+- The circuit's State field has help text: a circuit with no traffic still says Open after its
+  cooldown, while its next attempt runs as a trial.
+
+### Fixed
+
+- A job that hit a CPU or heap limit was parked as TERMINAL instead of being retried once: the
+  Finalizer receives the `LimitException` wrapped in a `System.AsyncException`, and
+  `IntegrationFailure.fromException` now unwraps it.
+- `submit()` returned a null Id when the idempotency key belonged to a request the user couldn't
+  see: system mode doesn't bypass record sharing. The library's ledger bookkeeping now ignores
+  sharing (ADR 007 amendment), and the sweeper and purge see every request whoever scheduled them.
+- The **Replay Integration Requests** Flow action did nothing, silently, when none of the requests
+  could be replayed (wrong status, or no access to them); it now fails with the reason.
+- `submit()` took every free Queueable slot, so a caller's own `System.enqueueJob` afterwards threw
+  an uncatchable `LimitException` and rolled back the whole transaction, submitted requests
+  included. `submit()` and replay now take at most half the free slots (25 of 50, none of 1);
+  requests submitted from asynchronous code start when the sweeper next runs.
+- Replay cleared `FailureSignature__c` but kept the other last-failure fields. It now keeps them
+  all as history (the same-failure count still restarts), and the fields' descriptions say so.
+- A request dead-lettered for a dispatch loop had no verdict; it is now POISON.
+- A request with a blank `Handler__c` was rejected as "Handler null was not found"; the message is
+  now `Every request needs a Handler__c.`
+- `IntegrationSweeper.schedule()` threw when the sweeper was already scheduled; it now keeps the
+  existing jobs and adds only missing ones.
 
 ## [0.1.0] - 2026-12-05
 

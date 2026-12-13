@@ -67,7 +67,11 @@ private class IntegrationRequestReplayTest {
       restarted.SameFailureCount__c,
       'Same-failure count starts over'
     );
-    Assert.isNull(restarted.FailureSignature__c, 'Signature cleared');
+    Assert.areEqual(
+      'abc',
+      restarted.FailureSignature__c,
+      'The signature stays as history; the count restarting is what matters'
+    );
     Assert.areEqual(
       1,
       restarted.Dispatches__c,
@@ -95,5 +99,23 @@ private class IntegrationRequestReplayTest {
       'The fixed request succeeded'
     );
     Assert.areEqual(1, saved.Attempts__c, 'One attempt after the replay');
+  }
+
+  @IsTest
+  static void replayFromFlowFailsWhenNothingCouldBeReplayed() {
+    IntegrationRequest__c succeeded = failed('Succeeded');
+    String message;
+
+    IntegrationRequestReplay.replayFromFlow(new List<Id>());
+    try {
+      IntegrationRequestReplay.replayFromFlow(new List<Id>{ succeeded.Id });
+    } catch (IntegrationRequestReplay.ReplayException expected) {
+      message = expected.getMessage();
+    }
+
+    Assert.isTrue(
+      message != null && message.startsWith('None of the 1 requests'),
+      'The person who clicked replay is told nothing was replayed: ' + message
+    );
   }
 }

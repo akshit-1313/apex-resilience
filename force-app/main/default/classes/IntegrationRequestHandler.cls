@@ -10,6 +10,11 @@
  *   classified like a returned failure.
  * - Do any callout before any DML: Apex forbids a callout after DML in the same transaction. The
  *   dispatcher does no DML before calling the handler for the same reason.
+ * - Do DML last, once nothing else can fail. A failed attempt is recorded in the same transaction,
+ *   so DML the handler did before failing is committed, not rolled back, and a retry repeats it.
+ *   The dispatcher can't set a savepoint around the handler: a callout after a savepoint is not
+ *   allowed. If DML must come before something that can fail, make it safe to repeat, for example
+ *   an upsert on an external ID.
  * - The implementing class needs a public no-argument constructor: it is created with
  *   Type.forName(request.Handler__c).newInstance().
  */

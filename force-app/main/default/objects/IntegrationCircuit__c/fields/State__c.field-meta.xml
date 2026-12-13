@@ -3,6 +3,7 @@
     <fullName>State__c</fullName>
     <description>Closed: attempts run. Open: attempts wait until Open Until; after that the next attempts are trials, and the first outcome closes or reopens the circuit.</description>
     <externalId>false</externalId>
+    <inlineHelpText>Changes only when an attempt runs. After Open Until has passed, a circuit with no traffic still says Open, but its next attempt runs as a trial.</inlineHelpText>
     <label>State</label>
     <required>false</required>
     <type>Picklist</type>

@@ -30,7 +30,13 @@ both died.
 
 - One request per job: a `LimitException` kills one attempt of one request, and the Finalizer knows
   which request to record it on.
+- The Finalizer doesn't receive the `LimitException` itself but a `System.AsyncException` whose
+  message starts with `System.LimitException:` (seen in a real org, 12 Dec 2026). The library
+  unwraps that shape; tests use it rather than a hand-built type name.
 - Correctness never depends on the Finalizer running; latency does.
 - Enqueue capacity (50 per synchronous transaction, 1 per asynchronous) is respected; anything over
-  it waits for the sweeper rather than failing the caller.
+  it waits for the sweeper rather than failing the caller. In the caller's transaction (`submit()`,
+  replay) the library takes at most half the free slots, rounded down, because exceeding the limit
+  is an uncatchable `LimitException` that rolls back the caller's work (found in a real org on
+  12 Dec 2026). So async callers always wait for the sweeper.
 - A dispatch-loop cap dead-letters a request enqueued twice its attempt cap without finishing.

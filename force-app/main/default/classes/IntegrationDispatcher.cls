@@ -19,7 +19,8 @@
  *
  * All reads and writes are in system mode: the ledger is the library's own state, and at API 67
  * plain DML enforces field-level security, which no caller should need for a job to record an
- * attempt.
+ * attempt. They also ignore record sharing (the inner class Ledger), because a job may run as a
+ * user who doesn't own the request; the handler's sharing is unchanged.
  */
 public inherited sharing class IntegrationDispatcher {
   /** @description Status of a request waiting for its first attempt or a retry. */
@@ -68,26 +69,39 @@ public inherited sharing class IntegrationDispatcher {
    * @return the request, or null if it no longer exists
    */
   public static IntegrationRequest__c load(Id requestId) {
-    List<IntegrationRequest__c> requests = [
-      SELECT
-        Id,
-        Name,
-        Integration__c,
-        Handler__c,
-        Payload__c,
-        Status__c,
-        Attempts__c,
-        MaxAttempts__c,
-        NextAttemptAt__c,
-        FailureSignature__c,
-        SameFailureCount__c,
-        DispatchToken__c,
-        Dispatches__c
-      FROM IntegrationRequest__c
-      WHERE Id = :requestId
-      WITH SYSTEM_MODE
-    ];
-    return requests.isEmpty() ? null : requests[0];
+    return new Ledger().load(requestId);
+  }
+
+  // Ledger reads and writes ignore record sharing: a job may run as a user who doesn't own the
+  // request, such as whoever scheduled the sweeper. An inner class doesn't inherit its outer class's
+  // sharing, so the handler, called from the outer class, runs with the same sharing as before.
+  private without sharing class Ledger {
+    IntegrationRequest__c load(Id requestId) {
+      List<IntegrationRequest__c> requests = [
+        SELECT
+          Id,
+          Name,
+          Integration__c,
+          Handler__c,
+          Payload__c,
+          Status__c,
+          Attempts__c,
+          MaxAttempts__c,
+          NextAttemptAt__c,
+          FailureSignature__c,
+          SameFailureCount__c,
+          DispatchToken__c,
+          Dispatches__c
+        FROM IntegrationRequest__c
+        WHERE Id = :requestId
+        WITH SYSTEM_MODE
+      ];
+      return requests.isEmpty() ? null : requests[0];
+    }
+
+    void save(IntegrationRequest__c request) {
+      Database.update(request, AccessLevel.SYSTEM_MODE);
+    }
   }
 
   /**
@@ -118,7 +132,7 @@ public inherited sharing class IntegrationDispatcher {
       DispatchToken__c = null,
       Dispatches__c = Math.max(0, count(request.Dispatches__c) - 1)
     );
-    Database.update(deferred, AccessLevel.SYSTEM_MODE);
+    new Ledger().save(deferred);
     return deferred;
   }
 
@@ -168,7 +182,7 @@ public inherited sharing class IntegrationDispatcher {
     } else {
       applyFailure(request, outcome, failure);
     }
-    Database.update(outcome, AccessLevel.SYSTEM_MODE);
+    new Ledger().save(outcome);
     if (breaker != null) {
       breaker.record(request.Integration__c, failure, outcome.LastVerdict__c);
     }

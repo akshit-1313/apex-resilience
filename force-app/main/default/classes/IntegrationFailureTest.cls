@@ -203,6 +203,36 @@ private class IntegrationFailureTest {
   }
 
   @IsTest
+  static void fromExceptionUnwrapsTheLimitAFinalizerReceives() {
+    // What a Finalizer received in a real org when its job hit the CPU limit.
+    IntegrationFailure limitHit = IntegrationFailure.fromException(
+      'SAP_PI_Orders',
+      new AsyncException('System.LimitException: Apex CPU time limit exceeded')
+    );
+    IntegrationFailure otherAsync = IntegrationFailure.fromException(
+      'SAP_PI_Orders',
+      new AsyncException('Maximum stack depth has been reached.')
+    );
+    List<String> problems = new List<String>();
+
+    if (limitHit.exceptionType != 'System.LimitException') {
+      problems.add('limit exceptionType: ' + limitHit.exceptionType);
+    }
+    if (limitHit.exceptionMessage != 'Apex CPU time limit exceeded') {
+      problems.add('limit exceptionMessage: ' + limitHit.exceptionMessage);
+    }
+    if (otherAsync.exceptionType != 'System.AsyncException') {
+      problems.add('other exceptionType: ' + otherAsync.exceptionType);
+    }
+
+    Assert.areEqual(
+      0,
+      problems.size(),
+      'Wrong unwrapping: ' + String.join(problems, '; ')
+    );
+  }
+
+  @IsTest
   static void fromDmlExceptionKeepsTheStatusCodes() {
     IntegrationFailure fromRealDml;
     try {
@@ -267,10 +297,11 @@ private class IntegrationFailureTest {
           '{"statusCode":"REQUIRED_FIELD_MISSING","message":"Name","fields":[]}]'
         )
       ),
-      'System.LimitException: Apex CPU time limit exceeded' => IntegrationFailure.fromExceptionDetails(
+      'System.LimitException: Apex CPU time limit exceeded' => IntegrationFailure.fromException(
         'Test',
-        'System.LimitException',
-        'Apex CPU time limit exceeded'
+        new AsyncException(
+          'System.LimitException: Apex CPU time limit exceeded'
+        )
       )
     };
     List<String> mismatches = new List<String>();

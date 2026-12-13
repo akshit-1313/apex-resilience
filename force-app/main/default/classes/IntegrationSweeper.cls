@@ -14,10 +14,13 @@
  * IntegrationRequests.dispatch dead-letters a request enqueued twice its attempt cap, so a request
  * that kills its own job and Finalizer every time can't loop forever.
  *
+ * Without sharing: it runs as whoever scheduled it, and must see every user's requests
+ * (IntegrationRequest__c is Private, and system mode doesn't bypass sharing). It runs no handler.
+ *
  * Schedule it with IntegrationSweeper.schedule(): every 15 minutes, as four hourly cron entries,
  * because a cron expression can't say "every 15 minutes".
  */
-public inherited sharing class IntegrationSweeper implements Database.Batchable<SObject>, Schedulable {
+public without sharing class IntegrationSweeper implements Database.Batchable<SObject>, Schedulable {
   /** @description Prefix of the scheduled jobs' names, used by schedule() and unschedule(). */
   public static final String JOB_NAME = 'apex-resilience sweeper';
   /** @description A Queued request due this many minutes ago with a token is an orphan. */
@@ -90,19 +93,26 @@ public inherited sharing class IntegrationSweeper implements Database.Batchable<
   }
 
   /**
-   * @description Schedules the sweeper every 15 minutes.
+   * @description Schedules the sweeper every 15 minutes. Safe to run again: entries already
+   * scheduled are kept, and only missing ones are added.
    * @return the four CronTrigger Ids
-   * @throws AsyncException if the sweeper is already scheduled; call unschedule() first
    */
   public static List<Id> schedule() {
+    Map<String, Id> existing = new Map<String, Id>();
+    for (CronTrigger scheduled : scheduledJobs()) {
+      existing.put(scheduled.CronJobDetail.Name, scheduled.Id);
+    }
     List<Id> jobIds = new List<Id>();
     for (Integer minute : SCHEDULE_MINUTES) {
+      String name = JOB_NAME + ' :' + String.valueOf(minute).leftPad(2, '0');
       jobIds.add(
-        System.schedule(
-          JOB_NAME + ' :' + String.valueOf(minute).leftPad(2, '0'),
-          '0 ' + minute + ' * * * ?',
-          new IntegrationSweeper()
-        )
+        existing.containsKey(name)
+          ? existing.get(name)
+          : System.schedule(
+              name,
+              '0 ' + minute + ' * * * ?',
+              new IntegrationSweeper()
+            )
       );
     }
     return jobIds;
@@ -113,16 +123,20 @@ public inherited sharing class IntegrationSweeper implements Database.Batchable<
    * @return how many scheduled jobs were removed
    */
   public static Integer unschedule() {
-    String namePattern = JOB_NAME + '%';
-    List<CronTrigger> triggers = [
-      SELECT Id
-      FROM CronTrigger
-      WHERE CronJobDetail.Name LIKE :namePattern
-      WITH SYSTEM_MODE
-    ];
+    List<CronTrigger> triggers = scheduledJobs();
     for (CronTrigger scheduled : triggers) {
       System.abortJob(scheduled.Id);
     }
     return triggers.size();
+  }
+
+  private static List<CronTrigger> scheduledJobs() {
+    String namePattern = JOB_NAME + '%';
+    return [
+      SELECT Id, CronJobDetail.Name
+      FROM CronTrigger
+      WHERE CronJobDetail.Name LIKE :namePattern
+      WITH SYSTEM_MODE
+    ];
   }
 }
