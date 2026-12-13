@@ -29,3 +29,8 @@ payload, status, attempts, next due time, last failure and verdict, and an optio
 - Data storage grows with volume, so a purge job deletes old succeeded requests (failed ones are
   kept as evidence).
 - Status and verdict are restricted picklists, because admins filter and report on them daily.
+
+## Amendment (2026-12-13)
+
+The last failure and its verdict moved from the request to `IntegrationAttempt__c`, one row per
+attempt; the request keeps only scheduling state (ADR 011).

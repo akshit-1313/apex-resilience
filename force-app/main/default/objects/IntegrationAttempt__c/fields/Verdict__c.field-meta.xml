@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
-    <fullName>LastVerdict__c</fullName>
-    <description>The verdict for the last failed attempt: RETRYABLE, TERMINAL or POISON. Kept after a later success or replay, as history: Status shows the current state.</description>
-    <label>Last Verdict</label>
+    <fullName>Verdict__c</fullName>
+    <description>The verdict on this attempt's failure: RETRYABLE, TERMINAL or POISON. Blank when the attempt succeeded.</description>
+    <label>Verdict</label>
     <required>false</required>
     <type>Picklist</type>
     <externalId>false</externalId>

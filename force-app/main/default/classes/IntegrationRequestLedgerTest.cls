@@ -31,7 +31,7 @@ private class IntegrationRequestLedgerTest {
         Status__c,
         Attempts__c,
         MaxAttempts__c,
-        SameFailureCount__c,
+        Replays__c,
         Dispatches__c
       FROM IntegrationRequest__c
       WHERE Id = :inserted.Id
@@ -43,7 +43,7 @@ private class IntegrationRequestLedgerTest {
     }
     if (
       saved.Attempts__c != 0 ||
-      saved.SameFailureCount__c != 0 ||
+      saved.Replays__c != 0 ||
       saved.Dispatches__c != 0
     ) {
       problems.add('counters must start at 0');

@@ -5,9 +5,9 @@
  * with no code.
  *
  * Only NeedsAttention and DeadLettered requests are replayed; anything else is skipped. A replayed
- * request starts over: Queued, due now, with its attempt, same-failure and dispatch counts reset.
- * Its last error, verdict, status code and signature stay, as a record of why it was replayed; the
- * same-failure count restarts, so the old failure happening again counts as the first.
+ * request starts over: Queued, due now, with its attempt and dispatch counts reset. Replays__c goes
+ * up by one, which starts a new round of attempts: the earlier attempts stay as history, and the
+ * old failure happening again counts as the first of its kind (ADR 011).
  *
  * Replay is a person acting on records, so unlike the library's bookkeeping it respects record
  * sharing: IntegrationRequest__c is Private, and a user replays only requests they can see and
@@ -54,7 +54,7 @@ public inherited sharing class IntegrationRequestReplay {
     List<IntegrationRequest__c> replayed = new List<IntegrationRequest__c>();
     Datetime now = System.now();
     for (IntegrationRequest__c request : [
-      SELECT Id, Integration__c, Status__c, MaxAttempts__c
+      SELECT Id, Integration__c, Status__c, MaxAttempts__c, Replays__c
       FROM IntegrationRequest__c
       WHERE Id IN :requestIds AND Status__c IN :REPLAYABLE
       WITH SYSTEM_MODE
@@ -67,7 +67,7 @@ public inherited sharing class IntegrationRequestReplay {
           Status__c = IntegrationDispatcher.QUEUED,
           NextAttemptAt__c = now,
           Attempts__c = 0,
-          SameFailureCount__c = 0,
+          Replays__c = count(request.Replays__c) + 1,
           Dispatches__c = 0,
           DispatchToken__c = null,
           CompletedAt__c = null
@@ -77,6 +77,10 @@ public inherited sharing class IntegrationRequestReplay {
     Database.update(replayed, AccessLevel.SYSTEM_MODE);
     IntegrationRequests.dispatchLeavingHeadroom(replayed);
     return replayed.size();
+  }
+
+  private static Integer count(Decimal value) {
+    return value == null ? 0 : value.intValue();
   }
 
   /**

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
-    <fullName>FailureSignature__c</fullName>
-    <description>SHA-256 of the last failure's kind, status code and text with numbers removed. Equal signatures mean the same failure. Kept after a later success or replay, as history: Status shows the current state.</description>
+    <fullName>Signature__c</fullName>
+    <description>SHA-256 of the failure's kind, status code and text with numbers removed. Attempts with equal signatures failed the same way (ADR 009).</description>
     <label>Failure Signature</label>
     <length>64</length>
     <required>false</required>

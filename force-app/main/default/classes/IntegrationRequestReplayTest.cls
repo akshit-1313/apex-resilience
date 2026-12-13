@@ -23,13 +23,22 @@ private class IntegrationRequestReplayTest {
       Status__c = status,
       Attempts__c = 5,
       MaxAttempts__c = 5,
-      SameFailureCount__c = 5,
-      Dispatches__c = 9,
-      FailureSignature__c = 'abc',
-      LastVerdict__c = 'POISON',
-      LastError__c = 'Material does not exist'
+      Replays__c = 0,
+      Dispatches__c = 9
     );
     Database.insert(request, AccessLevel.SYSTEM_MODE);
+    Database.insert(
+      new IntegrationAttempt__c(
+        Request__c = request.Id,
+        Round__c = 0,
+        AttemptNumber__c = 5,
+        Outcome__c = status == 'Succeeded' ? 'Succeeded' : 'DeadLettered',
+        Verdict__c = status == 'Succeeded' ? null : 'POISON',
+        Signature__c = 'abc',
+        Error__c = 'Material does not exist'
+      ),
+      AccessLevel.SYSTEM_MODE
+    );
     return request;
   }
 
@@ -63,14 +72,20 @@ private class IntegrationRequestReplayTest {
     );
     Assert.areEqual(0, restarted.Attempts__c, 'Attempts start over');
     Assert.areEqual(
-      0,
-      restarted.SameFailureCount__c,
-      'Same-failure count starts over'
+      1,
+      restarted.Replays__c,
+      'A new round: earlier failures no longer count towards a run'
     );
+    List<IntegrationAttempt__c> history = [
+      SELECT Error__c, IsLatest__c
+      FROM IntegrationAttempt__c
+      WHERE Request__c = :restarted.Id
+      WITH SYSTEM_MODE
+    ];
     Assert.areEqual(
-      'abc',
-      restarted.FailureSignature__c,
-      'The signature stays as history; the count restarting is what matters'
+      'Material does not exist false',
+      history[0].Error__c + ' ' + history[0].IsLatest__c,
+      'The failed attempt stays as history, no longer the latest'
     );
     Assert.areEqual(
       1,

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Outcome__c</fullName>
+    <description>The request's status after this attempt: Succeeded, Queued (a retry is scheduled), NeedsAttention or DeadLettered. Same values as the request's Status.</description>
+    <label>Outcome</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <externalId>false</externalId>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Succeeded</fullName><default>false</default><label>Succeeded</label></value>
+            <value><fullName>Queued</fullName><default>false</default><label>Retry Scheduled</label></value>
+            <value><fullName>NeedsAttention</fullName><default>false</default><label>Needs Attention</label></value>
+            <value><fullName>DeadLettered</fullName><default>false</default><label>Dead-lettered</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

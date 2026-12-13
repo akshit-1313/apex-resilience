@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>RequestStatus__c</fullName>
+    <description>The request's current Status (its API value), so attempt list views can filter by it.</description>
+    <formula>TEXT(Request__r.Status__c)</formula>
+    <label>Request Status</label>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+    <externalId>false</externalId>
+</CustomField>

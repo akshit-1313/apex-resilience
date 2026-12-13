@@ -31,22 +31,23 @@ public inherited sharing class NebulaLoggerAdapter {
   /**
    * @description Logs one failed attempt, after its outcome has been recorded.
    * @param request the request as it was before the attempt, with Id, Name and Integration__c
-   * @param outcome the fields the dispatcher wrote, with Status__c and LastVerdict__c
+   * @param attempt the attempt row the dispatcher wrote, with Outcome__c, Verdict__c and
+   * AttemptNumber__c
    * @param failure the attempt's failure; null for a success, which is not logged
    */
   public static void logFailedAttempt(
     IntegrationRequest__c request,
-    IntegrationRequest__c outcome,
+    IntegrationAttempt__c attempt,
     IntegrationFailure failure
   ) {
     Callable logger = logger();
     if (logger == null || failure == null) {
       return;
     }
-    Boolean willRetry = outcome.Status__c == IntegrationDispatcher.QUEUED;
+    Boolean willRetry = attempt.Outcome__c == IntegrationDispatcher.QUEUED;
     Map<String, Object> entry = new Map<String, Object>{
       'loggingLevel' => willRetry ? 'WARN' : 'ERROR',
-      'message' => message(request, outcome, failure),
+      'message' => message(request, attempt, failure),
       'recordId' => request.Id,
       'tags' => new List<String>{ 'apex-resilience', request.Integration__c }
     };
@@ -64,7 +65,7 @@ public inherited sharing class NebulaLoggerAdapter {
 
   private static String message(
     IntegrationRequest__c request,
-    IntegrationRequest__c outcome,
+    IntegrationAttempt__c attempt,
     IntegrationFailure failure
   ) {
     return String.format(
@@ -72,9 +73,9 @@ public inherited sharing class NebulaLoggerAdapter {
       new List<Object>{
         request.Name,
         request.Integration__c,
-        outcome.Attempts__c,
-        outcome.LastVerdict__c,
-        outcome.Status__c,
+        attempt.AttemptNumber__c,
+        attempt.Verdict__c,
+        attempt.Outcome__c,
         failure.text().left(1000)
       }
     );

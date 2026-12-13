@@ -16,7 +16,7 @@ supersedes the old one; old records are never rewritten.
 | [007](007-ledger-access-in-system-mode.md)             | Ledger reads and writes in system mode                         | Accepted |
 | [008](008-dispatch-tokens-instead-of-locks.md)         | Dispatch tokens instead of row locks                           | Accepted |
 | [009](009-repeated-identical-failures.md)              | Repeated identical failures become POISON at the attempt cap   | Accepted |
-
-| [010](010-optional-nebula-logger-through-callable.md) | Integrate with Nebula Logger optionally, through Callable | Accepted |
+| [010](010-optional-nebula-logger-through-callable.md)  | Integrate with Nebula Logger optionally, through Callable      | Accepted |
+| [011](011-attempt-history-in-a-child-object.md)        | Keep attempt history in a child object                         | Proposed |
 
 Template: [000-template.md](000-template.md).

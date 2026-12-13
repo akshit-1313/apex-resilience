@@ -3,8 +3,13 @@
  * ledger. The Queueable, its Finalizer, and tests all go through here.
  *
  * An attempt: create the handler from Handler__c, call it, capture any exception it throws, then
- * classify the failure (overrides first, through ConfiguredFailureClassifier) and update the
- * request. No DML happens before the handler, so the handler may call out.
+ * classify the failure (overrides first, through ConfiguredFailureClassifier), update the request
+ * and add an IntegrationAttempt__c row. No DML happens before the handler, so the handler may call
+ * out.
+ *
+ * The request holds what scheduling needs (status, counts, when the next attempt is due); each
+ * attempt row holds what happened: the payload, outcome, verdict and failure (ADR 011). Whether a
+ * failure repeats is read from the round's earlier attempts.
  *
  * Outcomes:
  * - Success: Succeeded.
@@ -34,7 +39,7 @@ public inherited sharing class IntegrationDispatcher {
 
   /** @description The attempt cap for a request that doesn't set MaxAttempts__c. */
   public static final Integer DEFAULT_MAX_ATTEMPTS = 5;
-  private static final Integer LAST_ERROR_LENGTH = 32768;
+  private static final Integer ERROR_LENGTH = 32768;
   private static final String LIMIT_EXCEPTION = 'System.LimitException';
 
   private final FailureClassifier classifier;
@@ -88,8 +93,7 @@ public inherited sharing class IntegrationDispatcher {
           Attempts__c,
           MaxAttempts__c,
           NextAttemptAt__c,
-          FailureSignature__c,
-          SameFailureCount__c,
+          Replays__c,
           DispatchToken__c,
           Dispatches__c
         FROM IntegrationRequest__c
@@ -101,6 +105,31 @@ public inherited sharing class IntegrationDispatcher {
 
     void save(IntegrationRequest__c request) {
       Database.update(request, AccessLevel.SYSTEM_MODE);
+    }
+
+    void record(IntegrationAttempt__c attempt) {
+      Database.insert(attempt, AccessLevel.SYSTEM_MODE);
+    }
+
+    // The signatures of the round's earlier attempts, newest first. Successes have none.
+    List<String> earlierSignatures(IntegrationRequest__c request) {
+      Integer earlier = count(request.Attempts__c);
+      Integer round = count(request.Replays__c);
+      List<String> signatures = new List<String>();
+      if (earlier == 0) {
+        return signatures;
+      }
+      for (IntegrationAttempt__c attempt : [
+        SELECT Signature__c
+        FROM IntegrationAttempt__c
+        WHERE Request__c = :request.Id AND Round__c = :round
+        WITH SYSTEM_MODE
+        ORDER BY AttemptNumber__c DESC
+        LIMIT :earlier
+      ]) {
+        signatures.add(attempt.Signature__c);
+      }
+      return signatures;
     }
   }
 
@@ -158,11 +187,12 @@ public inherited sharing class IntegrationDispatcher {
   }
 
   /**
-   * @description Records the outcome of one attempt on the request. Also used by the Finalizer
-   * when the job died, with the exception it observed.
+   * @description Records the outcome of one attempt: updates the request and adds an
+   * IntegrationAttempt__c row. Also used by the Finalizer when the job died, with the exception it
+   * observed.
    * @param request the request as it was before the attempt
    * @param failure null if the attempt succeeded; otherwise the failure
-   * @return the fields written, including Status__c and NextAttemptAt__c
+   * @return the fields written to the request, including Status__c and NextAttemptAt__c
    */
   public IntegrationRequest__c recordOutcome(
     IntegrationRequest__c request,
@@ -175,47 +205,57 @@ public inherited sharing class IntegrationDispatcher {
       LastAttemptAt__c = now,
       DispatchToken__c = null
     );
+    IntegrationAttempt__c attempt = new IntegrationAttempt__c(
+      Request__c = request.Id,
+      Round__c = count(request.Replays__c),
+      AttemptNumber__c = outcome.Attempts__c,
+      Payload__c = request.Payload__c
+    );
     if (failure == null) {
       outcome.Status__c = SUCCEEDED;
       outcome.CompletedAt__c = now;
       outcome.NextAttemptAt__c = null;
     } else {
-      applyFailure(request, outcome, failure);
+      applyFailure(request, outcome, attempt, failure);
     }
-    new Ledger().save(outcome);
+    attempt.Outcome__c = outcome.Status__c;
+    Ledger ledger = new Ledger();
+    ledger.save(outcome);
+    ledger.record(attempt);
     if (breaker != null) {
-      breaker.record(request.Integration__c, failure, outcome.LastVerdict__c);
+      breaker.record(request.Integration__c, failure, attempt.Verdict__c);
     }
-    NebulaLoggerAdapter.logFailedAttempt(request, outcome, failure);
+    NebulaLoggerAdapter.logFailedAttempt(request, attempt, failure);
     return outcome;
   }
 
   private void applyFailure(
     IntegrationRequest__c request,
     IntegrationRequest__c outcome,
+    IntegrationAttempt__c attempt,
     IntegrationFailure failure
   ) {
     String signature = failure.signature();
-    Integer sameFailures = signature.equals(request.FailureSignature__c)
-      ? count(request.SameFailureCount__c) + 1
-      : 1;
-    outcome.FailureSignature__c = signature;
-    outcome.SameFailureCount__c = sameFailures;
-    outcome.LastStatusCode__c = failure.statusCode;
-    outcome.LastError__c = failure.text().left(LAST_ERROR_LENGTH);
+    Integer sameFailures = sameFailureRun(
+      signature,
+      new Ledger().earlierSignatures(request)
+    );
+    attempt.Signature__c = signature;
+    attempt.StatusCode__c = failure.statusCode;
+    attempt.Error__c = failure.text().left(ERROR_LENGTH);
 
     Integer attempts = outcome.Attempts__c.intValue();
     Integer maxAttempts = request.MaxAttempts__c == null
       ? DEFAULT_MAX_ATTEMPTS
       : request.MaxAttempts__c.intValue();
     FailureClass verdict = finalVerdict(
-      classify(failure, outcome),
+      classify(failure, attempt),
       failure,
       sameFailures,
       attempts,
       maxAttempts
     );
-    outcome.LastVerdict__c = verdict.name();
+    attempt.Verdict__c = verdict.name();
 
     if (verdict == FailureClass.RETRYABLE && attempts < maxAttempts) {
       outcome.Status__c = QUEUED;
@@ -233,17 +273,40 @@ public inherited sharing class IntegrationDispatcher {
   // handler returning a 2xx response: a code problem, so TERMINAL, with the reason recorded.
   private FailureClass classify(
     IntegrationFailure failure,
-    IntegrationRequest__c outcome
+    IntegrationAttempt__c attempt
   ) {
     try {
       return classifier.classify(failure);
     } catch (IllegalArgumentException notAFailure) {
-      outcome.LastError__c = (notAFailure.getMessage() +
+      attempt.Error__c = (notAFailure.getMessage() +
         '\n' +
-        outcome.LastError__c)
-        .left(LAST_ERROR_LENGTH);
+        attempt.Error__c)
+        .left(ERROR_LENGTH);
       return FailureClass.TERMINAL;
     }
+  }
+
+  /**
+   * @description How many attempts in a row, this one included, failed with this signature: 1
+   * plus the earlier attempts of the round, newest first, that share it. A success or a different
+   * failure ends the run. Replay starts a new round, so the run starts again after a replay.
+   * @param signature this failure's signature
+   * @param earlierSignatures the round's earlier attempts' signatures, newest first
+   * @return the length of the run
+   */
+  @TestVisible
+  private static Integer sameFailureRun(
+    String signature,
+    List<String> earlierSignatures
+  ) {
+    Integer run = 1;
+    for (String earlier : earlierSignatures) {
+      if (!signature.equals(earlier)) {
+        break;
+      }
+      run++;
+    }
+    return run;
   }
 
   // Upgrades RETRYABLE to POISON for a LimitException that repeated, and for a request whose

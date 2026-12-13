@@ -127,11 +127,14 @@ public inherited sharing class IntegrationRequests {
   ) {
     Integer jobs = 0;
     List<IntegrationRequest__c> updates = new List<IntegrationRequest__c>();
+    List<IntegrationAttempt__c> loopAttempts = new List<IntegrationAttempt__c>();
     Datetime now = System.now();
     Map<String, Integer> inFlight = inFlightByIntegration(requests, now);
     for (IntegrationRequest__c request : requests) {
       if (dispatchLoopDetected(request)) {
-        updates.add(deadLetterLoop(request));
+        IntegrationRequest__c deadLettered = deadLetterLoop(request);
+        updates.add(deadLettered);
+        loopAttempts.add(loopAttempt(request, deadLettered));
         continue;
       }
       Integer delay = minutesUntil(request.NextAttemptAt__c, now);
@@ -155,7 +158,9 @@ public inherited sharing class IntegrationRequests {
         );
       }
     }
-    new Ledger().updateAll(updates);
+    Ledger ledger = new Ledger();
+    ledger.updateAll(updates);
+    ledger.insertAll(loopAttempts);
     return updates.size();
   }
 
@@ -278,7 +283,7 @@ public inherited sharing class IntegrationRequests {
   private static void applyDefaults(IntegrationRequest__c request) {
     request.Status__c = IntegrationDispatcher.QUEUED;
     request.Attempts__c = 0;
-    request.SameFailureCount__c = 0;
+    request.Replays__c = 0;
     request.Dispatches__c = 0;
     request.DispatchToken__c = null;
     if (request.MaxAttempts__c == null) {
@@ -344,18 +349,33 @@ public inherited sharing class IntegrationRequests {
     return count(request.Dispatches__c) >= maxAttempts * DISPATCHES_PER_ATTEMPT;
   }
 
-  // POISON: the request killed its job, or the job's Finalizer, the same way every time, which is
-  // the repeated-identical-failure rule (ADR 009). A verdict also keeps it in reports by verdict.
+  // Giving up is recorded as one more attempt, so the reason appears in the attempt history and
+  // the latest attempt says why the request is dead-lettered.
   private static IntegrationRequest__c deadLetterLoop(
     IntegrationRequest__c request
   ) {
     return new IntegrationRequest__c(
       Id = request.Id,
       Status__c = IntegrationDispatcher.DEAD_LETTERED,
-      LastVerdict__c = FailureClass.POISON.name(),
+      Attempts__c = count(request.Attempts__c) + 1,
       NextAttemptAt__c = null,
-      DispatchToken__c = null,
-      LastError__c = 'Dispatched ' +
+      DispatchToken__c = null
+    );
+  }
+
+  // POISON: the request killed its job, or the job's Finalizer, the same way every time, which is
+  // the repeated-identical-failure rule (ADR 009). A verdict also keeps it in reports by verdict.
+  private static IntegrationAttempt__c loopAttempt(
+    IntegrationRequest__c request,
+    IntegrationRequest__c deadLettered
+  ) {
+    return new IntegrationAttempt__c(
+      Request__c = request.Id,
+      Round__c = count(request.Replays__c),
+      AttemptNumber__c = deadLettered.Attempts__c,
+      Outcome__c = IntegrationDispatcher.DEAD_LETTERED,
+      Verdict__c = FailureClass.POISON.name(),
+      Error__c = 'Dispatched ' +
         count(request.Dispatches__c) +
         ' times without an attempt completing: the job or its Finalizer keeps dying.'
     );
@@ -437,6 +457,10 @@ public inherited sharing class IntegrationRequests {
 
     void updateAll(List<IntegrationRequest__c> requests) {
       Database.update(requests, AccessLevel.SYSTEM_MODE);
+    }
+
+    void insertAll(List<IntegrationAttempt__c> attempts) {
+      Database.insert(attempts, AccessLevel.SYSTEM_MODE);
     }
   }
 }
