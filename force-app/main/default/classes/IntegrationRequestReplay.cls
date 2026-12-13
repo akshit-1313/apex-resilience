@@ -6,8 +6,12 @@
  *
  * Only NeedsAttention and DeadLettered requests are replayed; anything else is skipped. A replayed
  * request starts over: Queued, due now, with its attempt, same-failure and dispatch counts reset.
- * Its last error and verdict stay until the next attempt replaces them, as a record of why it was
- * replayed.
+ * Its last error, verdict, status code and signature stay, as a record of why it was replayed; the
+ * same-failure count restarts, so the old failure happening again counts as the first.
+ *
+ * Replay is a person acting on records, so unlike the library's bookkeeping it respects record
+ * sharing: IntegrationRequest__c is Private, and a user replays only requests they can see and
+ * edit. The IntegrationRequestAdmin permission set (View All, Modify All) lets them replay any.
  */
 public inherited sharing class IntegrationRequestReplay {
   private static final Set<String> REPLAYABLE = new Set<String>{
@@ -16,8 +20,10 @@ public inherited sharing class IntegrationRequestReplay {
   };
 
   /**
-   * @description Replays requests from Flow.
+   * @description Replays requests from Flow. Fails when none of them could be replayed, so the
+   * person who clicked the button sees why instead of nothing happening.
    * @param requestIds the requests' Ids
+   * @throws ReplayException if requests were given and none could be replayed
    */
   @InvocableMethod(
     label='Replay Integration Requests'
@@ -25,12 +31,22 @@ public inherited sharing class IntegrationRequestReplay {
     category='apex-resilience'
   )
   public static void replayFromFlow(List<Id> requestIds) {
-    replay(new Set<Id>(requestIds));
+    Set<Id> ids = new Set<Id>(requestIds);
+    ids.remove(null);
+    if (!ids.isEmpty() && replay(ids) == 0) {
+      throw new ReplayException(
+        'None of the ' +
+          ids.size() +
+          ' requests could be replayed. Only Needs Attention and Dead-lettered requests are' +
+          ' replayed, and only by a user who can edit them: the IntegrationRequestAdmin' +
+          ' permission set gives access to every request.'
+      );
+    }
   }
 
   /**
-   * @description Replays requests and dispatches them while enqueue capacity lasts; the sweeper
-   * picks up the rest.
+   * @description Replays requests and dispatches them, leaving half the free enqueue slots for the
+   * caller (IntegrationRequests.dispatchLeavingHeadroom); the sweeper picks up the rest.
    * @param requestIds the requests' Ids
    * @return how many requests were replayed
    */
@@ -52,7 +68,6 @@ public inherited sharing class IntegrationRequestReplay {
           NextAttemptAt__c = now,
           Attempts__c = 0,
           SameFailureCount__c = 0,
-          FailureSignature__c = null,
           Dispatches__c = 0,
           DispatchToken__c = null,
           CompletedAt__c = null
@@ -60,7 +75,13 @@ public inherited sharing class IntegrationRequestReplay {
       );
     }
     Database.update(replayed, AccessLevel.SYSTEM_MODE);
-    IntegrationRequests.dispatch(replayed);
+    IntegrationRequests.dispatchLeavingHeadroom(replayed);
     return replayed.size();
+  }
+
+  /**
+   * @description Thrown by replayFromFlow when none of the requests could be replayed.
+   */
+  public class ReplayException extends Exception {
   }
 }

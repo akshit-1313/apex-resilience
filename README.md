@@ -137,7 +137,9 @@ When a record has several errors, the most severe wins: `POISON`, then `TERMINAL
 
 Anything else the integration's work throws, such as a bug in the calling code or a
 `LimitException` seen afterwards by a Transaction Finalizer, is captured with
-`IntegrationFailure.fromException` and classified by `ApexExceptionClassifier`:
+`IntegrationFailure.fromException` and classified by `ApexExceptionClassifier`. A Finalizer
+receives a `LimitException` wrapped in a `System.AsyncException` whose message starts with
+`System.LimitException:`; `fromException` unwraps it, so it is classified as the limit it reports.
 
 | Exception               | Verdict     | Why                                                                                     |
 | ----------------------- | ----------- | --------------------------------------------------------------------------------------- |
@@ -189,12 +191,21 @@ IntegrationRequests.submit(new IntegrationRequest__c(
   `LimitException`, seen by the job's Transaction Finalizer, is retried once.
 - Each request runs in its own Queueable, with a Finalizer that records a job that died and
   enqueues retries due within 10 minutes. Anything else is picked up by the sweeper.
+- In a handler, call out first and do DML last. A failed attempt is recorded in the same
+  transaction, so DML done before the failure is committed and a retry repeats it; a savepoint
+  can't help, because Apex allows no callout after one. DML that must come earlier should be safe
+  to repeat, such as an upsert on an external ID.
+- `LastVerdict__c`, `LastError__c`, `LastStatusCode__c` and `FailureSignature__c` describe the last
+  failure and are kept after a later success or replay, as history. Filter on `Status__c` for the
+  current state.
 - A complete, tested example lives in [examples/](examples/main/default/classes/ExampleOrderHandler.cls):
   a handler that sends an Idempotency-Key header (the request number, unchanged across retries) and
   an override rule that makes its ERP's "Material does not exist" 500 TERMINAL. It is deployed and
   tested by CI but is not part of the package.
 - Ledger reads and writes are in system mode: callers need no field access to the ledger, and the
-  `IntegrationRequestAdmin` permission set is for the people who work the queue.
+  `IntegrationRequestAdmin` permission set is for the people who work the queue. The library's own
+  bookkeeping also ignores record sharing (`IntegrationRequest__c` is Private), so an idempotency
+  key finds another user's request and the sweeper sees every request, whoever scheduled it.
 
 ### Per-integration policies
 
@@ -259,15 +270,24 @@ IntegrationSweeper.schedule(); // IntegrationSweeper.unschedule() removes it
 ```
 
 The sweeper is the source of truth for dispatch. It enqueues every `Queued` request that is due
-and that no job owns (retries due more than 10 minutes out, requests beyond the enqueue limit,
+and that no job owns (retries due more than 10 minutes out, requests `submit()` didn't enqueue,
 retries the Finalizer couldn't chain), and every orphan: a request due over 15 minutes ago whose
 job and Finalizer both died. A request enqueued twice its attempt cap without finishing is
 dead-lettered, so nothing loops forever.
 
+`submit()` runs in your transaction, so it enqueues at most half the free Queueable slots: 25 of 50
+in a synchronous transaction, and none in an asynchronous one, which has only one slot. Going over
+the limit throws a `LimitException` that can't be caught and rolls back your whole transaction, so
+the rest of the slots stay yours. Requests submitted from Queueables, batches and other async code
+therefore start when the sweeper next runs, within 15 minutes.
+
 **Replay.** After fixing the cause of a `NeedsAttention` request (or deciding a dead-lettered one
 deserves another chance), replay it: from Flow with the **Replay Integration Requests** action, or
 from Apex with `IntegrationRequestReplay.replay(ids)`. It starts over: Queued, due now, attempts
-reset. Only `NeedsAttention` and `DeadLettered` requests are replayed.
+reset. Only `NeedsAttention` and `DeadLettered` requests are replayed. Replay is a person acting on
+records, so it respects sharing: users replay only requests they can see and edit, and the
+`IntegrationRequestAdmin` permission set lets them replay any. When nothing could be replayed, the
+Flow action fails with a message saying why instead of doing nothing.
 
 **Purge.** `IntegrationRequestPurge.schedule()` deletes `Succeeded` requests older than 30 days,
 daily at 02:00 (`new IntegrationRequestPurge(days)` for another retention). Failed requests are

@@ -31,6 +31,8 @@ public inherited sharing class IntegrationFailure {
   // regex below off multi-megabyte bodies.
   private static final Integer SIGNATURE_TEXT_LENGTH = 2000;
   private static final String DML_STATEMENT_MARKER = 'first error:';
+  private static final String ASYNC_EXCEPTION = 'System.AsyncException';
+  private static final String LIMIT_EXCEPTION = 'System.LimitException';
 
   /**
    * @description The integration's name, for example SAP_PI_Orders. Overrides for this name apply
@@ -171,6 +173,10 @@ public inherited sharing class IntegrationFailure {
   /**
    * @description Captures any other exception the integration's work threw: a bug in the calling
    * code, a missing class, or a LimitException observed afterwards by a Transaction Finalizer.
+   *
+   * A Finalizer never receives the LimitException itself: it receives a System.AsyncException
+   * whose message is "System.LimitException: " and the limit's message. That shape is captured as
+   * the LimitException it reports, so it is classified as one.
    * @param integration the integration's name; blank means no integration-specific overrides
    * @param error the exception; its type name and message are copied
    * @return the failure, of kind APEX_EXCEPTION
@@ -183,11 +189,18 @@ public inherited sharing class IntegrationFailure {
     if (error == null) {
       throw new IllegalArgumentException('Cannot capture a null Exception.');
     }
-    return fromExceptionDetails(
-      integration,
-      error.getTypeName(),
-      error.getMessage()
-    );
+    String exceptionType = error.getTypeName();
+    String exceptionMessage = error.getMessage();
+    String limitPrefix = LIMIT_EXCEPTION + ': ';
+    if (
+      ASYNC_EXCEPTION.equals(exceptionType) &&
+      exceptionMessage != null &&
+      exceptionMessage.startsWith(limitPrefix)
+    ) {
+      exceptionType = LIMIT_EXCEPTION;
+      exceptionMessage = exceptionMessage.removeStart(limitPrefix);
+    }
+    return fromExceptionDetails(integration, exceptionType, exceptionMessage);
   }
 
   /**
@@ -235,7 +248,8 @@ public inherited sharing class IntegrationFailure {
     );
   }
 
-  // Tests can't construct a LimitException, so they capture one by its type name here.
+  // Tests can't construct a LimitException, so classifier tests capture one by its type name here.
+  // Tests of the Finalizer path pass the AsyncException a Finalizer really receives instead.
   @TestVisible
   private static IntegrationFailure fromExceptionDetails(
     String integration,

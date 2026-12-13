@@ -135,6 +135,11 @@ private class IntegrationSweeperTest {
       expressions,
       'Four hourly entries, 15 minutes apart'
     );
+    Assert.areEqual(
+      jobIds,
+      IntegrationSweeper.schedule(),
+      'Scheduling again keeps the same four jobs instead of failing'
+    );
     Assert.areEqual(4, IntegrationSweeper.unschedule(), 'All four removed');
     Assert.areEqual(
       0,

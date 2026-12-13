@@ -154,6 +154,8 @@ private class IntegrationRequestsTest {
     noIntegration.Integration__c = null;
     IntegrationRequest__c badHandler = request('ok', null);
     badHandler.Handler__c = 'NoSuchHandlerClass';
+    IntegrationRequest__c noHandler = request('ok', null);
+    noHandler.Handler__c = ' ';
     IntegrationRequest__c tooLong = request('x'.repeat(131073), null);
     Map<String, List<IntegrationRequest__c>> cases = new Map<String, List<IntegrationRequest__c>>{
       'Nothing to submit' => new List<IntegrationRequest__c>(),
@@ -162,6 +164,7 @@ private class IntegrationRequestsTest {
         noIntegration
       },
       'NoSuchHandlerClass' => new List<IntegrationRequest__c>{ badHandler },
+      'needs a Handler__c' => new List<IntegrationRequest__c>{ noHandler },
       'Could not record' => new List<IntegrationRequest__c>{
         request('ok', null),
         tooLong
@@ -227,6 +230,39 @@ private class IntegrationRequestsTest {
   }
 
   @IsTest
+  static void submitLeavesHalfTheFreeEnqueueSlotsForTheCaller() {
+    List<IntegrationRequest__c> requests = new List<IntegrationRequest__c>();
+    for (Integer i = 0; i < Limits.getLimitQueueableJobs(); i++) {
+      requests.add(request('ok', null));
+    }
+
+    IntegrationRequests.submit(requests);
+
+    Assert.areEqual(
+      Limits.getLimitQueueableJobs() / 2,
+      Limits.getQueueableJobs(),
+      'submit() enqueues at most half the free slots; the rest wait for the sweeper'
+    );
+  }
+
+  // An asynchronous caller can't be tested end to end: in a test, any enqueue from a Queueable
+  // fails with "Maximum stack depth", so the share is tested directly.
+  @IsTest
+  static void theLibrarysShareRoundsDownToLeaveAnAsynchronousCallerItsSlot() {
+    Assert.areEqual(
+      '25 24 0 0',
+      IntegrationRequests.slotsToTake(50) +
+        ' ' +
+        IntegrationRequests.slotsToTake(49) +
+        ' ' +
+        IntegrationRequests.slotsToTake(1) +
+        ' ' +
+        IntegrationRequests.slotsToTake(0),
+      'Half the free slots, rounded down: one free slot is left to the caller'
+    );
+  }
+
+  @IsTest
   static void aDispatchLoopIsDeadLettered() {
     IntegrationRequest__c looping = queued(System.now(), 10);
 
@@ -238,15 +274,20 @@ private class IntegrationRequestsTest {
       saved.Status__c,
       'Dead-lettered'
     );
+    IntegrationRequest__c reason = [
+      SELECT LastError__c, LastVerdict__c
+      FROM IntegrationRequest__c
+      WHERE Id = :looping.Id
+      WITH SYSTEM_MODE
+    ];
     Assert.isTrue(
-      [
-          SELECT LastError__c
-          FROM IntegrationRequest__c
-          WHERE Id = :looping.Id
-          WITH SYSTEM_MODE
-        ]
-        .LastError__c.contains('Dispatched 10 times'),
+      reason.LastError__c.contains('Dispatched 10 times'),
       'The reason is recorded'
+    );
+    Assert.areEqual(
+      'POISON',
+      reason.LastVerdict__c,
+      'Recorded as POISON, so reports by verdict include it'
     );
   }
 
@@ -285,6 +326,34 @@ private class IntegrationRequestsTest {
       'Recorded as TERMINAL'
     );
     Assert.areEqual(1, saved.Attempts__c, 'The attempt counts');
+  }
+
+  @IsTest
+  static void theFinalizerRetriesAJobThatHitALimit() {
+    IntegrationRequest__c request = queued(System.now(), 1);
+    request.DispatchToken__c = 'mine';
+    Database.update(request, AccessLevel.SYSTEM_MODE);
+
+    // A Finalizer receives a LimitException wrapped in an AsyncException.
+    new IntegrationDispatchFinalizer(request.Id, 'mine')
+      .handle(
+        ParentJobResult.UNHANDLED_EXCEPTION,
+        new AsyncException(
+          'System.LimitException: Apex CPU time limit exceeded'
+        )
+      );
+
+    IntegrationRequest__c saved = [
+      SELECT Status__c, LastVerdict__c
+      FROM IntegrationRequest__c
+      WHERE Id = :request.Id
+      WITH SYSTEM_MODE
+    ];
+    Assert.areEqual(
+      'Queued RETRYABLE',
+      saved.Status__c + ' ' + saved.LastVerdict__c,
+      'A limit is retried once, not parked for a person'
+    );
   }
 
   @IsTest

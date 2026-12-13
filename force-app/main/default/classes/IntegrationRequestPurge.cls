@@ -4,9 +4,13 @@
  * automatically: they are the evidence a person needs to fix and replay them.
  *
  * Deleted requests are also emptied from the Recycle Bin, so a busy integration doesn't fill it.
+ *
+ * Without sharing: it runs as whoever scheduled it, and must purge every user's requests
+ * (IntegrationRequest__c is Private, and system mode doesn't bypass sharing).
+ *
  * Schedule it with IntegrationRequestPurge.schedule(): daily at 02:00, keeping 30 days.
  */
-public inherited sharing class IntegrationRequestPurge implements Database.Batchable<SObject>, Schedulable {
+public without sharing class IntegrationRequestPurge implements Database.Batchable<SObject>, Schedulable {
   /** @description Name of the scheduled job created by schedule(). */
   public static final String JOB_NAME = 'apex-resilience purge';
   /** @description Days a Succeeded request is kept when no retention is given. */

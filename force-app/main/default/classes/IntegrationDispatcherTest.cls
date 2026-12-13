@@ -186,10 +186,10 @@ private class IntegrationDispatcherTest {
   @IsTest
   static void limitExceptionIsRetriedOnceThenPoisoned() {
     IntegrationRequest__c request = newRequest(HANDLER, 'ok', 5);
-    IntegrationFailure limitHit = IntegrationFailure.fromExceptionDetails(
+    // The shape a Finalizer really receives: the limit wrapped in an AsyncException.
+    IntegrationFailure limitHit = IntegrationFailure.fromException(
       'SAP_PI_Orders',
-      'System.LimitException',
-      'Apex CPU time limit exceeded'
+      new AsyncException('System.LimitException: Apex CPU time limit exceeded')
     );
 
     IntegrationRequest__c first = dispatcher().recordOutcome(request, limitHit);

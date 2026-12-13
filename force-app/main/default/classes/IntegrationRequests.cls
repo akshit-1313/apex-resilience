@@ -12,12 +12,17 @@
  *   ));
  *
  * Constraints that shape it:
- * - Enqueue capacity: 50 Queueables per synchronous transaction, 1 per asynchronous one. Requests
- *   beyond capacity stay Queued for the sweeper instead of failing the caller.
+ * - Enqueue capacity: 50 Queueables per synchronous transaction, 1 per asynchronous one, and going
+ *   over throws a LimitException nobody can catch. submit() uses at most half the free slots (25
+ *   of 50; none of 1), leaving the rest for the caller's own code. Requests it doesn't enqueue stay
+ *   Queued for the sweeper instead of failing the caller.
  * - AsyncOptions.MinimumQueueableDelayInMinutes is at most 10, so an attempt due later is left to
  *   the sweeper.
  * - submit() does DML, so the caller can't make a callout after it in the same transaction.
  * - All ledger access is system mode: callers need no field access to the ledger.
+ * - System mode skips object and field checks but not record sharing, and IntegrationRequest__c is
+ *   Private. Lookups and updates of other users' requests (idempotency keys, bulkhead counts,
+ *   dispatch tokens) go through the inner class Ledger, which ignores sharing.
  */
 public inherited sharing class IntegrationRequests {
   @TestVisible
@@ -66,7 +71,7 @@ public inherited sharing class IntegrationRequests {
         idsByKey.put(inserted.IdempotencyKey__c, inserted.Id);
       }
     }
-    dispatch(toInsert);
+    dispatchLeavingHeadroom(toInsert);
 
     List<Id> ids = new List<Id>();
     for (IntegrationRequest__c request : requests) {
@@ -85,10 +90,42 @@ public inherited sharing class IntegrationRequests {
    * enqueue capacity lasts and the integration's bulkhead (IntegrationPolicy__mdt.MaxConcurrent__c)
    * has room. Each enqueue writes a fresh dispatch token, so only that job may run
    * the attempt. A request already enqueued twice its attempt cap is dead-lettered instead.
+   *
+   * Uses every free enqueue slot, so it is for the library's own transactions: the Finalizer and
+   * the sweeper. Code that runs in someone else's transaction uses dispatchLeavingHeadroom.
    * @param requests Queued requests, loaded with IntegrationDispatcher.load or the sweeper's query
    * @return how many jobs were enqueued
    */
   public static Integer dispatch(List<IntegrationRequest__c> requests) {
+    return dispatch(requests, freeQueueableSlots());
+  }
+
+  /**
+   * @description Like dispatch(), but uses at most half the free enqueue slots, rounded down: 25
+   * of 50 in a synchronous transaction, and none of the 1 in an asynchronous one. Going over the
+   * Queueable limit throws a LimitException, which can't be caught and rolls back the whole
+   * transaction, so the library must not take the slots the caller's own code may still need.
+   * submit() and replay use it; requests it doesn't enqueue wait for the sweeper.
+   * @param requests Queued requests
+   * @return how many jobs were enqueued
+   */
+  public static Integer dispatchLeavingHeadroom(
+    List<IntegrationRequest__c> requests
+  ) {
+    return dispatch(requests, slotsToTake(freeQueueableSlots()));
+  }
+
+  // Half, rounded down, so an asynchronous caller's only slot is never taken.
+  @TestVisible
+  private static Integer slotsToTake(Integer freeSlots) {
+    return freeSlots / 2;
+  }
+
+  private static Integer dispatch(
+    List<IntegrationRequest__c> requests,
+    Integer maxJobs
+  ) {
+    Integer jobs = 0;
     List<IntegrationRequest__c> updates = new List<IntegrationRequest__c>();
     Datetime now = System.now();
     Map<String, Integer> inFlight = inFlightByIntegration(requests, now);
@@ -100,13 +137,14 @@ public inherited sharing class IntegrationRequests {
       Integer delay = minutesUntil(request.NextAttemptAt__c, now);
       if (
         delay > MAX_QUEUEABLE_DELAY_MINUTES ||
-        !hasEnqueueCapacity() ||
+        jobs >= maxJobs ||
         bulkheadFull(request.Integration__c, inFlight)
       ) {
         continue;
       }
       String token = newToken();
       if (enqueue(new IntegrationDispatchJob(request.Id, token), delay)) {
+        jobs++;
         countInFlight(request.Integration__c, inFlight);
         updates.add(
           new IntegrationRequest__c(
@@ -117,7 +155,7 @@ public inherited sharing class IntegrationRequests {
         );
       }
     }
-    Database.update(updates, AccessLevel.SYSTEM_MODE);
+    new Ledger().updateAll(updates);
     return updates.size();
   }
 
@@ -139,17 +177,9 @@ public inherited sharing class IntegrationRequests {
       return inFlight;
     }
     Datetime orphanCutoff = now.addMinutes(-IntegrationSweeper.ORPHAN_MINUTES);
-    for (AggregateResult row : [
-      SELECT Integration__c integration, COUNT(Id) jobs
-      FROM IntegrationRequest__c
-      WHERE
-        Status__c = :IntegrationDispatcher.QUEUED
-        AND DispatchToken__c != NULL
-        AND NextAttemptAt__c > :orphanCutoff
-        AND Integration__c IN :capped
-      WITH SYSTEM_MODE
-      GROUP BY Integration__c
-    ]) {
+    for (
+      AggregateResult row : new Ledger().jobsInFlight(capped, orphanCutoff)
+    ) {
       String key = ((String) row.get('integration')).toLowerCase();
       Integer jobs = (Integer) row.get('jobs');
       inFlight.put(
@@ -206,6 +236,9 @@ public inherited sharing class IntegrationRequests {
           'Every request needs an Integration__c.'
         );
       }
+      if (String.isBlank(request.Handler__c)) {
+        throw new IllegalArgumentException('Every request needs a Handler__c.');
+      }
       try {
         IntegrationDispatcher.newHandler(request.Handler__c);
       } catch (IntegrationDispatcher.HandlerException badHandler) {
@@ -233,12 +266,7 @@ public inherited sharing class IntegrationRequests {
     if (keys.isEmpty()) {
       return idsByKey;
     }
-    for (IntegrationRequest__c existing : [
-      SELECT Id, IdempotencyKey__c
-      FROM IntegrationRequest__c
-      WHERE IdempotencyKey__c IN :keys
-      WITH SYSTEM_MODE
-    ]) {
+    for (IntegrationRequest__c existing : new Ledger().withKeys(keys)) {
       // The SOQL IN filter ignores case, but the key is case-sensitive, so compare exactly.
       if (keys.contains(existing.IdempotencyKey__c)) {
         idsByKey.put(existing.IdempotencyKey__c, existing.Id);
@@ -316,12 +344,15 @@ public inherited sharing class IntegrationRequests {
     return count(request.Dispatches__c) >= maxAttempts * DISPATCHES_PER_ATTEMPT;
   }
 
+  // POISON: the request killed its job, or the job's Finalizer, the same way every time, which is
+  // the repeated-identical-failure rule (ADR 009). A verdict also keeps it in reports by verdict.
   private static IntegrationRequest__c deadLetterLoop(
     IntegrationRequest__c request
   ) {
     return new IntegrationRequest__c(
       Id = request.Id,
       Status__c = IntegrationDispatcher.DEAD_LETTERED,
+      LastVerdict__c = FailureClass.POISON.name(),
       NextAttemptAt__c = null,
       DispatchToken__c = null,
       LastError__c = 'Dispatched ' +
@@ -338,8 +369,8 @@ public inherited sharing class IntegrationRequests {
     return minutes.round(System.RoundingMode.CEILING).intValue();
   }
 
-  private static Boolean hasEnqueueCapacity() {
-    return Limits.getQueueableJobs() < Limits.getLimitQueueableJobs();
+  private static Integer freeQueueableSlots() {
+    return Limits.getLimitQueueableJobs() - Limits.getQueueableJobs();
   }
 
   // Tests set this to make the next enqueues fail as a too-deep chain does: how many chained jobs a
@@ -371,5 +402,41 @@ public inherited sharing class IntegrationRequests {
 
   private static Integer count(Decimal value) {
     return value == null ? 0 : value.intValue();
+  }
+
+  // The library's bookkeeping on other users' requests ignores record sharing: a key must find the
+  // request that holds it, a bulkhead must count every user's jobs, and a dispatch must update a
+  // request whoever owns it. An inner class doesn't inherit its outer class's sharing, so only
+  // these statements run without sharing; the outer class, and the handlers it creates, don't.
+  private without sharing class Ledger {
+    List<IntegrationRequest__c> withKeys(Set<String> keys) {
+      return [
+        SELECT Id, IdempotencyKey__c
+        FROM IntegrationRequest__c
+        WHERE IdempotencyKey__c IN :keys
+        WITH SYSTEM_MODE
+      ];
+    }
+
+    List<AggregateResult> jobsInFlight(
+      Set<String> integrations,
+      Datetime orphanCutoff
+    ) {
+      return [
+        SELECT Integration__c integration, COUNT(Id) jobs
+        FROM IntegrationRequest__c
+        WHERE
+          Status__c = :IntegrationDispatcher.QUEUED
+          AND DispatchToken__c != NULL
+          AND NextAttemptAt__c > :orphanCutoff
+          AND Integration__c IN :integrations
+        WITH SYSTEM_MODE
+        GROUP BY Integration__c
+      ];
+    }
+
+    void updateAll(List<IntegrationRequest__c> requests) {
+      Database.update(requests, AccessLevel.SYSTEM_MODE);
+    }
   }
 }
