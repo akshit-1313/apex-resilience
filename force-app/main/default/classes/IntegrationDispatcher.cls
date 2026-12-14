@@ -89,6 +89,8 @@ public inherited sharing class IntegrationDispatcher {
           Integration__c,
           Handler__c,
           Payload__c,
+          PayloadRevision__c,
+          SourceRecordId__c,
           Status__c,
           Attempts__c,
           MaxAttempts__c,
@@ -209,7 +211,8 @@ public inherited sharing class IntegrationDispatcher {
       Request__c = request.Id,
       Round__c = count(request.Replays__c),
       AttemptNumber__c = outcome.Attempts__c,
-      Payload__c = request.Payload__c
+      Payload__c = request.Payload__c,
+      PayloadRevision__c = count(request.PayloadRevision__c)
     );
     if (failure == null) {
       outcome.Status__c = SUCCEEDED;

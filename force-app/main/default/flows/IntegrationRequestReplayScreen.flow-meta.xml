@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionCalls>
+        <description>Replays the request with its current payload.</description>
+        <name>Replay_Request</name>
+        <label>Replay Request</label>
+        <locationX>176</locationX>
+        <locationY>134</locationY>
+        <actionName>IntegrationRequestReplay</actionName>
+        <actionType>apex</actionType>
+        <connector>
+            <targetReference>Replayed</targetReference>
+        </connector>
+        <faultConnector>
+            <targetReference>Not_Replayed</targetReference>
+        </faultConnector>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>requestIds</name>
+            <value>
+                <elementReference>recordId</elementReference>
+            </value>
+        </inputParameters>
+    </actionCalls>
+    <apiVersion>67.0</apiVersion>
+    <description>apex-resilience: the Replay button on an Integration Request. Sends the request again with its current payload, for example after the cause was fixed or the payload was edited.</description>
+    <environments>Default</environments>
+    <interviewLabel>Replay Integration Request {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>Replay Integration Request</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>CanvasMode</name>
+        <value>
+            <stringValue>AUTO_LAYOUT_CANVAS</stringValue>
+        </value>
+    </processMetadataValues>
+    <processType>Flow</processType>
+    <runInMode>DefaultMode</runInMode>
+    <screens>
+        <name>Not_Replayed</name>
+        <label>Not Replayed</label>
+        <locationX>440</locationX>
+        <locationY>242</locationY>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <fields>
+            <name>Not_Replayed_Message</name>
+            <fieldText>&lt;p&gt;The request was not replayed.&lt;/p&gt;&lt;p&gt;{!$Flow.FaultMessage}&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+        </fields>
+        <showFooter>true</showFooter>
+        <showHeader>false</showHeader>
+    </screens>
+    <screens>
+        <name>Replayed</name>
+        <label>Replayed</label>
+        <locationX>176</locationX>
+        <locationY>242</locationY>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <fields>
+            <name>Replayed_Message</name>
+            <fieldText>&lt;p&gt;Queued to send again with its current payload. Refresh the page to follow its attempts.&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+        </fields>
+        <showFooter>true</showFooter>
+        <showHeader>false</showHeader>
+    </screens>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Replay_Request</targetReference>
+        </connector>
+    </start>
+    <status>Active</status>
+    <variables>
+        <description>The request, passed in by the record page's quick action.</description>
+        <name>recordId</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>true</isInput>
+        <isOutput>false</isOutput>
+    </variables>
+</Flow>

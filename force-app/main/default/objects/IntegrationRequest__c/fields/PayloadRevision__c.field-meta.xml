@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>PayloadRevision__c</fullName>
+    <description>Goes up by one when a replay sends a payload different from what the latest attempt sent. Retries keep it. A handler can send Name and revision as the receiver's idempotency key: the same body keeps its key, a corrected body gets a new one.</description>
+    <label>Payload Revision</label>
+    <defaultValue>0</defaultValue>
+    <precision>4</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+    <externalId>false</externalId>
+</CustomField>

@@ -231,6 +231,19 @@ public inherited sharing class IntegrationRequests {
       token.equals(request.DispatchToken__c);
   }
 
+  private static void requireRecordIdOrBlank(String sourceRecordId) {
+    if (String.isBlank(sourceRecordId)) {
+      return;
+    }
+    try {
+      Id.valueOf(sourceRecordId);
+    } catch (StringException notAnId) {
+      throw new IllegalArgumentException(
+        'SourceRecordId__c must be a record Id, not "' + sourceRecordId + '".'
+      );
+    }
+  }
+
   private static void validate(List<IntegrationRequest__c> requests) {
     if (requests == null || requests.isEmpty()) {
       throw new IllegalArgumentException('Nothing to submit.');
@@ -244,6 +257,7 @@ public inherited sharing class IntegrationRequests {
       if (String.isBlank(request.Handler__c)) {
         throw new IllegalArgumentException('Every request needs a Handler__c.');
       }
+      requireRecordIdOrBlank(request.SourceRecordId__c);
       try {
         IntegrationDispatcher.newHandler(request.Handler__c);
       } catch (IntegrationDispatcher.HandlerException badHandler) {
@@ -284,6 +298,7 @@ public inherited sharing class IntegrationRequests {
     request.Status__c = IntegrationDispatcher.QUEUED;
     request.Attempts__c = 0;
     request.Replays__c = 0;
+    request.PayloadRevision__c = 0;
     request.Dispatches__c = 0;
     request.DispatchToken__c = null;
     if (request.MaxAttempts__c == null) {

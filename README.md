@@ -202,9 +202,10 @@ IntegrationRequests.submit(new IntegrationRequest__c(
   views **Needs Attention: Latest Attempt** and **Dead-lettered: Latest Attempt** show one row per
   request with the reason it's stuck.
 - A complete, tested example lives in [examples/](examples/main/default/classes/ExampleOrderHandler.cls):
-  a handler that sends an Idempotency-Key header (the request number, unchanged across retries) and
-  an override rule that makes its ERP's "Material does not exist" 500 TERMINAL. It is deployed and
-  tested by CI but is not part of the package.
+  a handler that sends a won Opportunity to an ERP as an order, with an Idempotency-Key header (the
+  request number and payload revision, unchanged across retries), rebuilds orders from their
+  Opportunities, and an override rule that makes its ERP's "Material does not exist" 500 TERMINAL.
+  It is deployed and tested by CI but is not part of the package.
 - Ledger reads and writes are in system mode: callers need no field access to the ledger, and the
   `IntegrationRequestAdmin` permission set is for the people who work the queue. The library's own
   bookkeeping also ignores record sharing (`IntegrationRequest__c` is Private), so an idempotency
@@ -285,14 +286,46 @@ the rest of the slots stay yours. Requests submitted from Queueables, batches an
 therefore start when the sweeper next runs, within 15 minutes.
 
 **Replay.** After fixing the cause of a `NeedsAttention` request (or deciding a dead-lettered one
-deserves another chance), replay it: from Flow with the **Replay Integration Requests** action, or
-from Apex with `IntegrationRequestReplay.replay(ids)`. It starts over: Queued, due now, attempts
-reset, and `Replays__c` goes up by one. Each replay starts a new round of attempts, numbered from 1
-again; earlier rounds stay in the history, and a failure that repeats after a replay counts as the
-first of its kind. Only `NeedsAttention` and `DeadLettered` requests are replayed. Replay is a person acting on
-records, so it respects sharing: users replay only requests they can see and edit, and the
-`IntegrationRequestAdmin` permission set lets them replay any. When nothing could be replayed, the
-Flow action fails with a message saying why instead of doing nothing.
+deserves another chance), replay it: with the **Replay** button on the request, from Flow with the
+**Replay Integration Requests** action, or from Apex with `IntegrationRequestReplay.replay(ids)`.
+It starts over: Queued, due now, attempts reset, and `Replays__c` goes up by one. Each replay
+starts a new round of attempts, numbered from 1 again; earlier rounds stay in the history, and a
+failure that repeats after a replay counts as the first of its kind. Only `NeedsAttention` and
+`DeadLettered` requests are replayed. Replay is a person acting on records, so it respects sharing:
+users replay only requests they can see and edit, and the `IntegrationRequestAdmin` permission set
+lets them replay any. When nothing could be replayed, the Flow action fails with a message saying
+why instead of doing nothing.
+
+**Rebuild & Replay.** When a payload was built from a Salesforce record and the fault was in that
+record's data, fix the record, then click **Rebuild & Replay** on the request (or call
+`IntegrationRequestReplay.rebuildAndReplay(ids)`). It needs two things:
+
+- the request's `SourceRecordId__c`, set when you submit it (any object; `submit()` rejects a value
+  that isn't a record Id);
+- a handler that also implements `IntegrationPayloadBuilder`, which builds payloads from those
+  records in bulk:
+
+```apex
+public Map<Id, String> buildPayloads(Set<Id> sourceRecordIds) {
+  Map<Id, String> payloads = new Map<Id, String>();
+  for (Opportunity opportunity : [
+    SELECT Id, Name, Amount FROM Opportunity WHERE Id IN :sourceRecordIds WITH USER_MODE
+  ]) {
+    payloads.put(opportunity.Id, orderJson(opportunity));
+  }
+  return payloads;
+}
+```
+
+A request is skipped, with the reason shown, never sent with its old payload, when it has no source
+record, the record was deleted (the builder returned nothing for it), its handler isn't a builder,
+or the builder threw. Automatic retries never rebuild: a retry resends the same message.
+
+**Payload revision.** `PayloadRevision__c` goes up when a replay sends a payload different from
+what the latest attempt sent (a rebuild, or a payload edited by hand); retries keep it. Send the
+request number and revision as the receiver's idempotency key, such as `IR-000042-r1`: the same
+body keeps its key, and a corrected one gets a new key, so the receiver doesn't answer it with its
+stored response for the old body.
 
 **Purge.** `IntegrationRequestPurge.schedule()` deletes `Succeeded` requests older than 30 days,
 daily at 02:00 (`new IntegrationRequestPurge(days)` for another retention). Failed requests are

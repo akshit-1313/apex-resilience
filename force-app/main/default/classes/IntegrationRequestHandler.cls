@@ -17,11 +17,15 @@
  *   an upsert on an external ID.
  * - The implementing class needs a public no-argument constructor: it is created with
  *   Type.forName(request.Handler__c).newInstance().
+ * - To give the receiver an idempotency key, send Name and PayloadRevision__c together: retries keep
+ *   both, and a replay with a corrected payload changes the revision.
+ * - To support Rebuild & Replay, also implement IntegrationPayloadBuilder.
  */
 public interface IntegrationRequestHandler {
   /**
    * @description Does the work for one attempt of a request.
-   * @param request the request, with its Integration__c, Payload__c, Attempts__c and Name
+   * @param request the request, with its Name, Integration__c, Payload__c, PayloadRevision__c,
+   * SourceRecordId__c and Attempts__c
    * @return null on success; otherwise the failure, for the dispatcher to classify
    */
   IntegrationFailure handle(IntegrationRequest__c request);

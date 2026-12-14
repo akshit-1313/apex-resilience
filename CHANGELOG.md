@@ -7,9 +7,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Rebuild & Replay: `SourceRecordId__c` on the request and the optional `IntegrationPayloadBuilder`
+  interface for handlers. `IntegrationRequestReplay.rebuildAndReplay` builds fresh payloads from
+  the source records and replays the requests; one that can't be rebuilt (no source record, record
+  deleted, handler not a builder, builder error) is skipped with the reason, never sent with its
+  old payload. ADR 012.
+- `PayloadRevision__c` on the request and its attempts: it goes up when a replay sends a payload
+  different from what the latest attempt sent, so a handler can give the receiver a new
+  idempotency key for a corrected body.
+- **Replay** and **Rebuild & Replay** buttons on the request page (quick actions running the screen
+  flows `IntegrationRequestReplayScreen` and `IntegrationRequestRebuildScreen`), and the Flow action
+  **Rebuild and Replay Integration Requests** (`IntegrationRequestRebuild`), which reports what
+  happened to each request.
+
 ### Changed
 
 - The next package version is 0.3.0 (`sfdx-project.json`).
+- `submit()` rejects a `SourceRecordId__c` that isn't a record Id.
+- The example handler sends the request number and payload revision as its Idempotency-Key, and
+  rebuilds orders from their Opportunities.
 
 ## [0.2.0] - 2026-12-14
 

@@ -18,5 +18,6 @@ supersedes the old one; old records are never rewritten.
 | [009](009-repeated-identical-failures.md)              | Repeated identical failures become POISON at the attempt cap   | Accepted |
 | [010](010-optional-nebula-logger-through-callable.md)  | Integrate with Nebula Logger optionally, through Callable      | Accepted |
 | [011](011-attempt-history-in-a-child-object.md)        | Keep attempt history in a child object                         | Proposed |
+| [012](012-rebuild-payloads-from-source-records.md)     | Rebuild payloads from source records on replay                 | Proposed |
 
 Template: [000-template.md](000-template.md).
