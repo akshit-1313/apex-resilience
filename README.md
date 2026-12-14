@@ -352,7 +352,8 @@ The package holds `force-app` only; the example handler in `examples/` is not pa
 
 **Upgrading from 0.1.0:** 0.2.0 removes five fields from `IntegrationRequest__c` in favour of the
 attempt history (see the [changelog](CHANGELOG.md)). Move any report, list view or code that uses
-them to `IntegrationAttempt__c` before upgrading.
+them to `IntegrationAttempt__c` before upgrading. The upgrade leaves the old fields in your org,
+marked as deprecated, with their data, until you delete them.
 
 Then schedule the background jobs once, from Anonymous Apex:
 

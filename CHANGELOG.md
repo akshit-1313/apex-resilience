@@ -42,8 +42,8 @@ The second released unlocked package version (`04tNS000000ey5VYAQ`). Upgrading f
 
 - The request's `LastVerdict__c`, `LastError__c`, `LastStatusCode__c`, `FailureSignature__c` and
   `SameFailureCount__c` fields: the attempt rows hold that information. Before upgrading, move any
-  report, list view or code that uses them to `IntegrationAttempt__c`. The upgrade may leave the
-  fields in your org, marked as deprecated with their data; delete them once you no longer need it.
+  report, list view or code that uses them to `IntegrationAttempt__c`. The upgrade leaves the
+  fields in your org, marked as deprecated, with their data; delete them once you no longer need it.
 
 ### Fixed
 
