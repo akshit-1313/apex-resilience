@@ -150,8 +150,10 @@ private class IntegrationRequestRebuildTest {
       PayloadRevision__c = 3
     );
     request.Id =
-      IntegrationRequest__c.SObjectType.getDescribe().getKeyPrefix() +
-      '000000000001';
+      IntegrationRequest__c.SObjectType.getDescribe(
+          SObjectDescribeOptions.DEFERRED
+        )
+        .getKeyPrefix() + '000000000001';
     // Each row: the payload to send, what the latest attempt sent ("<none>": no attempt rows).
     Map<List<String>, Integer> expected = new Map<List<String>, Integer>{
       new List<String>{ 'a', 'a' } => 3,
