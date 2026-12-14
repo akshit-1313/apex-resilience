@@ -8,7 +8,7 @@ An open-source Apex library for Salesforce integrations that fail gracefully. It
 **classification comes before retry.**
 
 > [!NOTE]
-> **Status: v0.1.0 released.** Everything on the roadmap through v0.2 is built, tested and in the
+> **Status: v0.2.0 released.** Everything on the roadmap through v0.2 is built, tested and in the
 > package. The API may still change before 1.0.
 
 ## Why
@@ -338,17 +338,22 @@ a matching rule, a 2xx still throws `IllegalArgumentException`.
 
 ## Installing
 
-Install the unlocked package, v0.1.0, from
-[this link](https://login.salesforce.com/packaging/installPackage.apexp?p0=04tNS000000dvfxYAA)
+Install the unlocked package, v0.2.0, from
+[this link](https://login.salesforce.com/packaging/installPackage.apexp?p0=04tNS000000ey5VYAQ)
 (use `test.salesforce.com` in place of `login.salesforce.com` for a sandbox), or with the CLI:
 
 ```sh
-sf package install --package 04tNS000000dvfxYAA --target-org <your-org> --wait 15
+sf package install --package 04tNS000000ey5VYAQ --target-org <your-org> --wait 15
 sf org assign permset --name IntegrationRequestAdmin --target-org <your-org>
 ```
 
 The package holds `force-app` only; the example handler in `examples/` is not part of it.
 [docs/releasing.md](docs/releasing.md) describes how versions are built.
+
+**Upgrading from 0.1.0:** 0.2.0 removes five fields from `IntegrationRequest__c` in favour of the
+attempt history (see the [changelog](CHANGELOG.md)). Move any report, list view or code that uses
+them to `IntegrationAttempt__c` before upgrading. The upgrade leaves the old fields in your org,
+marked as deprecated, with their data, until you delete them.
 
 Then schedule the background jobs once, from Anonymous Apex:
 

@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The next package version is 0.3.0 (`sfdx-project.json`).
+
+## [0.2.0] - 2026-12-14
+
+The second released unlocked package version (`04tNS000000ey5VYAQ`). Upgrading from 0.1.0: see
+**Removed**.
+
 ### Added
 
 - Attempt history: `IntegrationAttempt__c`, master-detail to the request, with one row per attempt
@@ -20,7 +29,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - CI logs in to the Dev Hub with the JWT bearer flow and an External Client App, in place of a
   stored SFDX auth URL (`docs/ci-jwt.md`).
-- The next package version is 0.2.0 (`sfdx-project.json`).
 - The handler contract says to do DML last: DML before a failure is committed and repeated on
   retry, and no savepoint is possible before a callout.
 - The circuit's State field has help text: a circuit with no traffic still says Open after its
@@ -34,8 +42,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The request's `LastVerdict__c`, `LastError__c`, `LastStatusCode__c`, `FailureSignature__c` and
   `SameFailureCount__c` fields: the attempt rows hold that information. Before upgrading, move any
-  report, list view or code that uses them to `IntegrationAttempt__c`. The upgrade may leave the
-  fields in your org, marked as deprecated with their data; delete them once you no longer need it.
+  report, list view or code that uses them to `IntegrationAttempt__c`. The upgrade leaves the
+  fields in your org, marked as deprecated, with their data; delete them once you no longer need it.
 
 ### Fixed
 
@@ -132,5 +140,6 @@ The first released unlocked package version (`04tNS000000dvfxYAA`).
   Client App.
 - ADRs 001 to 010 accepted, and `docs/article.md`, the story of why and how the library was built.
 
-[Unreleased]: https://github.com/akshit-1313/apex-resilience/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/akshit-1313/apex-resilience/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/akshit-1313/apex-resilience/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/akshit-1313/apex-resilience/releases/tag/v0.1.0
