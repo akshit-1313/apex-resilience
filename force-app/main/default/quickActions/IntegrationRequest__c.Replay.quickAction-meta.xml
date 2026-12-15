@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<QuickAction xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>apex-resilience: send a Needs Attention or Dead-lettered request again with its current payload.</description>
+    <flowDefinition>IntegrationRequestReplayScreen</flowDefinition>
+    <label>Replay</label>
+    <optionsCreateFeedItem>false</optionsCreateFeedItem>
+    <type>Flow</type>
+</QuickAction>

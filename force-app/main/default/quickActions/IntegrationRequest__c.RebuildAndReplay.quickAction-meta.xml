@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<QuickAction xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>apex-resilience: rebuild a Needs Attention or Dead-lettered request's payload from its source record, then send it again.</description>
+    <flowDefinition>IntegrationRequestRebuildScreen</flowDefinition>
+    <label>Rebuild &amp; Replay</label>
+    <optionsCreateFeedItem>false</optionsCreateFeedItem>
+    <type>Flow</type>
+</QuickAction>

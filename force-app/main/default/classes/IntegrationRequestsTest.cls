@@ -157,6 +157,8 @@ private class IntegrationRequestsTest {
     IntegrationRequest__c noHandler = request('ok', null);
     noHandler.Handler__c = ' ';
     IntegrationRequest__c tooLong = request('x'.repeat(131073), null);
+    IntegrationRequest__c badSource = request('ok', null);
+    badSource.SourceRecordId__c = 'ORDER-4711';
     Map<String, List<IntegrationRequest__c>> cases = new Map<String, List<IntegrationRequest__c>>{
       'Nothing to submit' => new List<IntegrationRequest__c>(),
       'Integration__c' => new List<IntegrationRequest__c>{
@@ -165,6 +167,7 @@ private class IntegrationRequestsTest {
       },
       'NoSuchHandlerClass' => new List<IntegrationRequest__c>{ badHandler },
       'needs a Handler__c' => new List<IntegrationRequest__c>{ noHandler },
+      'must be a record Id' => new List<IntegrationRequest__c>{ badSource },
       'Could not record' => new List<IntegrationRequest__c>{
         request('ok', null),
         tooLong

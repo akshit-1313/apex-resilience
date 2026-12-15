@@ -57,9 +57,87 @@ private class ExampleOrderHandlerTest {
     Assert.areEqual('Succeeded', saved.Status__c, 'The retry succeeded');
     Assert.areEqual(2, saved.Attempts__c, 'A 503, then a 201');
     Assert.areEqual(
-      new List<String>{ saved.Name, saved.Name },
+      new List<String>{ saved.Name + '-r0', saved.Name + '-r0' },
       erp.idempotencyKeys,
-      'Both calls carried the request number as the Idempotency-Key'
+      'Both calls carried the same key: request number and payload revision'
+    );
+    Assert.areEqual(
+      saved.Name + '-r0',
+      ExampleOrderHandler.idempotencyKey(
+        (IntegrationRequest__c) JSON.deserialize(
+          JSON.serialize(new Map<String, String>{ 'Name' => saved.Name }),
+          IntegrationRequest__c.class
+        )
+      ),
+      'A request with no revision, such as one from before 0.3.0, counts as revision 0'
+    );
+  }
+
+  @IsTest
+  static void aFixedOpportunityIsRebuiltAndSentWithANewKey() {
+    Opportunity opportunity = new Opportunity(
+      Name = '4711',
+      StageName = 'Closed Won',
+      CloseDate = Date.today(),
+      Amount = 100
+    );
+    insert opportunity;
+    // The order failed as NeedsAttention with the amount it had then; someone has since fixed it.
+    IntegrationRequest__c request = new IntegrationRequest__c(
+      Integration__c = 'Example_Orders',
+      Handler__c = 'ExampleOrderHandler',
+      Payload__c = '{"orderNumber":"4711","amount":null}',
+      SourceRecordId__c = opportunity.Id,
+      Status__c = 'NeedsAttention',
+      Attempts__c = 1,
+      MaxAttempts__c = 5,
+      Replays__c = 0,
+      PayloadRevision__c = 0
+    );
+    Database.insert(request, AccessLevel.SYSTEM_MODE);
+    Database.insert(
+      new IntegrationAttempt__c(
+        Request__c = request.Id,
+        Round__c = 0,
+        AttemptNumber__c = 1,
+        Outcome__c = 'NeedsAttention',
+        Verdict__c = 'TERMINAL',
+        Payload__c = request.Payload__c,
+        PayloadRevision__c = 0
+      ),
+      AccessLevel.SYSTEM_MODE
+    );
+    ScriptedErp erp = new ScriptedErp(new List<Integer>{ 201 }, '');
+    Test.setMock(HttpCalloutMock.class, erp);
+
+    Test.startTest();
+    Map<Id, String> skipped = IntegrationRequestReplay.rebuildAndReplay(
+      new Set<Id>{ request.Id }
+    );
+    Test.stopTest();
+
+    IntegrationRequest__c saved = [
+      SELECT Name, Status__c, Payload__c, PayloadRevision__c
+      FROM IntegrationRequest__c
+      WHERE Id = :request.Id
+      WITH SYSTEM_MODE
+    ];
+    Opportunity fixed = [
+      SELECT Name, Amount
+      FROM Opportunity
+      WHERE Id = :opportunity.Id
+      WITH SYSTEM_MODE
+    ];
+    Assert.isTrue(skipped.isEmpty(), 'Nothing skipped: ' + skipped);
+    Assert.areEqual(
+      'Succeeded ' + ExampleOrderHandler.orderJson(fixed),
+      saved.Status__c + ' ' + saved.Payload__c,
+      'Sent the order rebuilt from the fixed Opportunity'
+    );
+    Assert.areEqual(
+      new List<String>{ saved.Name + '-r1' },
+      erp.idempotencyKeys,
+      'A corrected order gets a new key, so the ERP does not answer it with the old result'
     );
   }
 
