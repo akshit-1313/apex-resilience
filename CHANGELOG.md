@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The next package version is 0.4.0 (`sfdx-project.json`).
+
+## [0.3.0] - 2026-12-16
+
+The third released unlocked package version (`04tNS000000fxVZYAY`). Upgrading from 0.2.0 needs no
+steps.
+
 ### Added
 
 - Rebuild & Replay: `SourceRecordId__c` on the request and the optional `IntegrationPayloadBuilder`
@@ -24,7 +33,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The next package version is 0.3.0 (`sfdx-project.json`).
 - `submit()` rejects a `SourceRecordId__c` that isn't a record Id.
 - The example handler sends the request number and payload revision as its Idempotency-Key, and
   rebuilds orders from their Opportunities.
@@ -158,6 +166,7 @@ The first released unlocked package version (`04tNS000000dvfxYAA`).
   Client App.
 - ADRs 001 to 010 accepted, and `docs/article.md`, the story of why and how the library was built.
 
-[Unreleased]: https://github.com/akshit-1313/apex-resilience/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/akshit-1313/apex-resilience/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/akshit-1313/apex-resilience/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/akshit-1313/apex-resilience/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/akshit-1313/apex-resilience/releases/tag/v0.1.0
