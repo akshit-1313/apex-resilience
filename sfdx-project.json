@@ -4,8 +4,8 @@
       "path": "force-app",
       "default": true,
       "package": "apex-resilience",
-      "versionName": "v0.3",
-      "versionNumber": "0.3.0.NEXT",
+      "versionName": "v0.4",
+      "versionNumber": "0.4.0.NEXT",
       "versionDescription": "Failure classification, safe retry and dead-lettering for Salesforce integrations"
     },
     {
@@ -20,6 +20,7 @@
   "packageAliases": {
     "apex-resilience": "0HoNS0000006aX30AI",
     "apex-resilience@0.1.0-1": "04tNS000000dvfxYAA",
-    "apex-resilience@0.2.0-1": "04tNS000000ey5VYAQ"
+    "apex-resilience@0.2.0-1": "04tNS000000ey5VYAQ",
+    "apex-resilience@0.3.0-1": "04tNS000000fxVZYAY"
   }
 }
